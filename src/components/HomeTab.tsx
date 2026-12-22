@@ -1,4 +1,4 @@
-import { ChevronDown, ListChecks, Maximize2, Moon, Plus, Sparkles, Sun } from "lucide-react";
+import { ChevronDown, ListChecks, Maximize2, Moon, Pencil, Plus, Sparkles, Sun } from "lucide-react";
 import type { ReactNode, RefObject } from "react";
 import type { Wheel as WheelModel } from "../types";
 import type { Translate } from "../lib/i18n";
@@ -109,14 +109,17 @@ export function HomeTab({
             </span>
             <ChevronDown size={14} strokeWidth={2.2} className="shrink-0 text-muted" />
           </button>
-          <IconButton
-            label={t("items.title")}
+          <button
+            type="button"
             onClick={onAddOption}
             disabled={spinning}
-            className="h-11 w-11"
+            aria-label={t("home.editOptions")}
+            title={t("home.editOptions")}
+            className="edit-options-btn h-11 shrink-0 disabled:opacity-40"
           >
-            <ListChecks size={17} strokeWidth={2.1} />
-          </IconButton>
+            <ListChecks size={15} strokeWidth={2.2} />
+            <span>{t("home.editOptionsShort")}</span>
+          </button>
           <IconButton
             label={t("home.openWheel")}
             onClick={onOpenWheel}
@@ -127,7 +130,17 @@ export function HomeTab({
           </IconButton>
         </div>
 
-        <div className="mx-auto mt-3 w-full max-w-[278px]">
+        <button
+          type="button"
+          onClick={onAddOption}
+          disabled={spinning}
+          className="edit-hint"
+        >
+          <Pencil size={11} strokeWidth={2.2} />
+          <span>{t("home.editHint")}</span>
+        </button>
+
+        <div className="mx-auto mt-2.5 w-full max-w-[278px]">
           <Wheel
             ref={wheelRef}
             items={activeWheel.items}

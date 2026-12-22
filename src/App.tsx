@@ -3,7 +3,7 @@ import { Loader2 } from "lucide-react";
 import { Capacitor } from "@capacitor/core";
 import { App as CapacitorApp } from "@capacitor/app";
 import { Haptics, ImpactStyle, NotificationType } from "@capacitor/haptics";
-import { StatusBar, Style as StatusBarStyle } from "@capacitor/status-bar";
+import { applySystemBarTheme } from "./lib/systemUi";
 import type {
   AppData,
   DieType,
@@ -348,16 +348,10 @@ export function App() {
       const meta = document.querySelector('meta[name="theme-color"]');
       if (meta) meta.setAttribute("content", resolved === "dark" ? "#090B14" : "#F7F8FC");
       if (Capacitor.isNativePlatform()) {
-        void StatusBar.setStyle({
-          style: resolved === "dark" ? StatusBarStyle.Dark : StatusBarStyle.Light,
-        }).catch(() => {});
-        void StatusBar.setBackgroundColor({
-          color: resolved === "dark" ? "#090B14" : "#F7F8FC",
-        }).catch(() => {});
+        applySystemBarTheme(resolved);
       }
     };
     apply();
-    if (data.settings.theme !== "system") return;
     media.addEventListener?.("change", apply);
     return () => media.removeEventListener?.("change", apply);
   }, [data.settings.theme]);

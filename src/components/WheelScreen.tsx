@@ -1,4 +1,4 @@
-import { ChevronDown, ListChecks, Loader2, RefreshCw, Share2, Sparkles } from "lucide-react";
+import { ChevronDown, ListChecks, Loader2, Pencil, RefreshCw, Share2, Sparkles } from "lucide-react";
 import type { RefObject } from "react";
 import type { Result, Wheel as WheelModel, WheelTemplate } from "../types";
 import type { Translate } from "../lib/i18n";
@@ -60,13 +60,24 @@ export function WheelScreen({
             type="button"
             onClick={onAddOption}
             disabled={spinning}
-            aria-label={t("home.editWheelAria")}
-            title={t("home.editWheelAria")}
-            className="icon-btn"
+            aria-label={t("home.editOptions")}
+            title={t("home.editOptions")}
+            className="edit-options-btn h-10 shrink-0 disabled:opacity-40"
           >
-            <ListChecks size={17} />
+            <ListChecks size={15} strokeWidth={2.2} />
+            <span>{t("home.editOptionsShort")}</span>
           </button>
         </div>
+
+        <button
+          type="button"
+          onClick={onAddOption}
+          disabled={spinning}
+          className="edit-hint"
+        >
+          <Pencil size={11} strokeWidth={2.2} />
+          <span>{t("home.editHint")}</span>
+        </button>
 
         <div className="mt-3 flex gap-2 overflow-x-auto pb-1 no-scrollbar">
           {WHEEL_TEMPLATES.map((item) => (

@@ -9,6 +9,7 @@ import com.getcapacitor.BridgeActivity;
 public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        registerPlugin(SystemUiPlugin.class);
         registerPlugin(TapsellBannerPlugin.class);
         registerPlugin(ArionPlugin.class);
         super.onCreate(savedInstanceState);

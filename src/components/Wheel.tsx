@@ -154,9 +154,10 @@ export const Wheel = forwardRef<WheelHandle, WheelProps>(function Wheel(
   }
 
   return (
-    <div className="wheel-stage">
+    <div className="wheel-stage" data-spinning={spinning}>
       <div className="wheel-glow" aria-hidden="true" />
       <div className="wheel-static-shadow" aria-hidden="true" />
+      <div className="wheel-glass" aria-hidden="true" />
       <div className="absolute inset-0 z-[1] flex items-center justify-center">
         <svg
           viewBox="0 0 400 400"
@@ -279,7 +280,7 @@ export const Wheel = forwardRef<WheelHandle, WheelProps>(function Wheel(
         disabled={disabled || spinning}
         aria-label={spinLabel}
         aria-busy={spinning}
-        className="absolute left-1/2 top-1/2 z-10 flex aspect-square w-[25%] -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center gap-0.5 rounded-full border border-[var(--wheel-stroke)] bg-[linear-gradient(160deg,var(--hub-a),var(--hub-b))] text-ink shadow-[0_1px_0_rgba(255,255,255,0.35)_inset,0_14px_34px_-14px_rgba(20,18,40,0.45),0_0_0_1px_var(--line)] transition duration-200 active:scale-[0.955] disabled:opacity-80"
+        className="wheel-hub absolute left-1/2 top-1/2 z-10 flex aspect-square w-[25%] -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center gap-0.5 rounded-full border border-[var(--wheel-stroke)] bg-[linear-gradient(160deg,var(--hub-a),var(--hub-b))] text-ink shadow-[0_1px_0_rgba(255,255,255,0.35)_inset,0_14px_34px_-14px_rgba(20,18,40,0.45),0_0_0_1px_var(--line)] transition duration-200 active:scale-[0.955] disabled:opacity-80"
       >
         <span className="absolute inset-[7%] rounded-full border border-[var(--line)]" />
         <Sparkles

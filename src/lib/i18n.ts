@@ -19,6 +19,9 @@ const fa = {
   "home.selectWheel": "انتخاب چرخونه",
   "home.spinAria": "چرخاندن چرخ",
   "home.editWheelAria": "مدیریت چرخونه",
+  "home.editOptions": "ویرایش گزینه‌ها",
+  "home.editOptionsShort": "ویرایش",
+  "home.editHint": "برای عوض کردن گزینه‌ها روی «ویرایش» بزنید",
 
   "items.title": "گزینه‌ها",
   "items.subtitle": "نام، وزن و رنگ هر گزینه",
@@ -593,6 +596,9 @@ const en: Record<TranslationKey, string> = {
   "home.selectWheel": "Choose wheel",
   "home.spinAria": "Spin the wheel",
   "home.editWheelAria": "Manage wheels",
+  "home.editOptions": "Edit options",
+  "home.editOptionsShort": "Edit",
+  "home.editHint": "Tap Edit to change the wheel options",
 
   "items.title": "Options",
   "items.subtitle": "Name, weight and colour",

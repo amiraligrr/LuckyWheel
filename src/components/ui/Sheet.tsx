@@ -57,13 +57,13 @@ export function Sheet({
           ? "sheet-surface relative z-10 mx-auto flex max-h-[min(64dvh,640px)] w-full max-w-[480px] flex-col overflow-hidden rounded-t-[28px] border-t border-[var(--line)] shadow-[0_-24px_70px_-30px_rgba(10,8,24,0.5)]"
           : "sheet-surface absolute inset-x-0 bottom-0 top-[max(10px,env(safe-area-inset-top))] mx-auto flex w-full max-w-[480px] flex-col overflow-hidden rounded-t-[30px] border-t border-[var(--line)] shadow-[0_-24px_80px_-30px_rgba(22,18,40,0.45)] sm:top-[max(18px,env(safe-area-inset-top))] sm:rounded-t-[34px]"
       }
-      initial={{ y: "100%" }}
-      animate={{ y: 0 }}
-      exit={{ y: "100%" }}
-      transition={{ type: "spring", stiffness: 360, damping: 34, mass: 0.9 }}
+      initial={{ y: "104%", scale: 0.985, opacity: 0.72 }}
+      animate={{ y: 0, scale: 1, opacity: 1 }}
+      exit={{ y: "104%", scale: 0.985, opacity: 0.6 }}
+      transition={{ type: "spring", stiffness: 380, damping: 32, mass: 0.85 }}
     >
       <div className="flex justify-center pb-1 pt-2.5">
-        <div className="h-[5px] w-9 rounded-full bg-[var(--line-strong)]" />
+        <div className="sheet-handle h-[5px] w-9 rounded-full" />
       </div>
       <header className={`flex items-start gap-3 px-5 pb-3 ${isEditor ? "pt-0.5" : "pt-1"}`}>
         <div className="min-w-0 flex-1">
@@ -97,7 +97,7 @@ export function Sheet({
         {children}
       </div>
       {footer ? (
-        <div className="border-t border-[var(--hairline)] bg-[var(--sheet-bg)]/95 px-5 pb-[calc(env(safe-area-inset-bottom)+12px)] pt-3">
+        <div className="sheet-footer border-t border-[var(--hairline)] px-5 pb-[calc(env(safe-area-inset-bottom)+12px)] pt-3">
           {footer}
         </div>
       ) : null}
@@ -118,12 +118,12 @@ export function Sheet({
             type="button"
             aria-label={closeLabel}
             className={`absolute inset-0 h-full w-full ${
-              isEditor ? "" : "bg-[var(--overlay)]"
+              isEditor ? "" : "glass-backdrop"
             }`}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
+            transition={{ duration: 0.24 }}
             onClick={onClose}
             tabIndex={-1}
           />
@@ -131,12 +131,12 @@ export function Sheet({
             <>
               <motion.div
                 className="pointer-events-none relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center px-6 pb-2 pt-[calc(env(safe-area-inset-top)+8px)]"
-                initial={{ opacity: 0, scale: 0.94 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.96 }}
-                transition={{ duration: 0.22, ease: "easeOut" }}
+                initial={{ opacity: 0, scale: 0.9, y: 12 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.94, y: 8 }}
+                transition={{ type: "spring", stiffness: 300, damping: 26, delay: 0.04 }}
               >
-                {preview}
+                <div className="preview-float">{preview}</div>
               </motion.div>
               {panel}
             </>

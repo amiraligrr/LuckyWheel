@@ -64,10 +64,11 @@
 - Four-tab bottom navigation: Home, Tools, History, Profile
 - Dark theme by default, with Light, Dark and System options and independent palettes (deep navy/purple dark theme, clean light theme)
 - Persian RTL and English LTR with Vazirmatn/Inter typography (Latin-only Inter and Arabic+Latin Vazirmatn subsets)
-- Simplified Home with wheel selector, quick theme toggle, edit-options and open-wheel actions, primary spin CTA and quick tools
+- Simplified Home with wheel selector, quick theme toggle, clearly labeled Edit chip with an inline hint (“برای عوض کردن گزینه‌ها روی «ویرایش» بزنید” / “Tap Edit to change the wheel options”), open-wheel action, primary spin CTA and quick tools
 - Editor sheets keep a live wheel preview visible above the bottom panel while adding/editing options or managing wheels
 - Lazy-loaded tool screens, ARION sheets and info sheets for a smaller initial JS payload
-- Lightweight surfaces without expensive backdrop blur; reduced-motion support, safe-area support and haptic feedback
+- Glassy motion system: frosted sheets/dialogs/nav/toasts, gradient sheen on the primary CTA and sheets, spring sheet/modal transitions, wheel glow and hub pulse, animated active nav pill; solid-color fallback when backdrop blur is unavailable
+- Reduced-motion support (CSS and Framer Motion), safe-area support, haptic feedback and Android system bars that follow the in-app light/dark theme
 - Unified history with tool filters and per-day grouping
 - Exact ARION attribution shown only at the top of Settings (Home and Profile stay clean)
 
@@ -335,17 +336,19 @@ A template is available at `android/keystore.properties.example`.
 ## Tests & Verification
 
 ```bash
-npm test          # 19 Vitest tests (wheel math, storage sanitization, v1→v2 migration)
+npm test          # 20 Vitest tests (wheel math, storage sanitization, v1→v2 migration, cloud sync wire format)
 npm run typecheck # TypeScript strict check
 npm run build     # Vite production build
 ```
 
 Verified during the v2 upgrade:
 
-- TypeScript strict check passes; Vitest 19/19; Vite production build succeeds with lazy-loaded tool/ARION chunks and trimmed font subsets.
+- TypeScript strict check passes; Vitest 20/20; Vite production build succeeds with lazy-loaded tool/ARION chunks and trimmed font subsets.
 - Debug APK builds successfully with JDK 21 and installs/runs on a Genymotion Android 15 device.
 - Onboarding (welcome, quick profile with phone/name/last-name order, skip), local profile persistence, dark/light theme switching, bottom navigation, Home, Tools, History, Profile, wheel spin/result modal, dice rolling with multiple dice, Yes/No and achievements local preview were exercised on the Genymotion device.
-- Editor sheets were verified in light and dark themes: the live wheel preview stays visible above the bottom panel while listing/editing options and managing wheels; Home was verified simplified with theme toggle, edit-options/open-wheel icon buttons, primary spin CTA and quick tools.
+- Editor sheets were verified in light and dark themes: the live wheel preview stays visible above the bottom panel while listing/editing options and managing wheels; Home was verified simplified with theme toggle, Edit chip + inline hint, open-wheel action, primary spin CTA and quick tools.
+- Glassy animation polish was verified in light/dark screenshots (Home, WheelScreen, editor sheets, Settings, result modal, confirm dialog) and on the Genymotion Android 15 device: backdrop blur, gradient sheen, spring sheet/modal transitions, result particles, wheel glow/hub pulse and animated active nav pill render correctly with no console errors.
+- Android 15 system bars were verified in both themes: the status/navigation bar background and icon appearance follow the selected dark or light app theme.
 - ARION SDK connects to production (`connected`, SDK 1.0.0) with all 8 modules reported including `cloud_sync`; events (`app_open`, `session_start`, `onboarding_*`, `wheel_spin_started/completed`, `dice_rolled`, `tool_used`, etc.) are delivered to the ARION dashboard.
 - In-app WebView ARION login was verified end-to-end on production with a test user (login page renders, credentials accepted, OAuth consent created, `last_login_at` set, app returns to `MainActivity`, Profile shows signed-in state). Cancelling the login (system back / close) returns to Profile with a cancelled toast, resets the loading state and leaves the user signed out.
 - Cloud sync push/pull was verified against the production ARION backend with snake_case wire payloads (`item_id`, `updated_at`), applying pending settings/wheels/history changes and showing synced state in Profile.
@@ -380,13 +383,14 @@ No location, camera, microphone or storage permission is requested.
 ## Design
 
 - Deep navy/purple dark theme (`#090B14` background, `#171A2B` surfaces, violet/cyan accents) is the default for new installs; light theme (`#F7F8FC` / `#FFFFFF`) is independently designed and selectable in Settings or via the Home header toggle
-- Simplified layout: clean Home (wheel selector, quick theme toggle, edit-options/open-wheel icon buttons, spin CTA, quick tools), Tools, History and Profile without duplicated stats/recent tools on Home
+- Simplified layout: clean Home (wheel selector, quick theme toggle, labeled Edit chip with inline hint, open-wheel action, spin CTA, quick tools), Tools, History and Profile without duplicated stats/recent tools on Home
 - Editor sheets for options and wheels use a live wheel preview above the bottom panel, with sticky primary footer actions
 - Consistent button hierarchy: primary violet gradient CTA, secondary surface buttons, soft-accent footer actions and destructive red icons
 - Vazirmatn for Persian and Inter for Latin text (trimmed font subsets), full RTL/LTR support
-- Lightweight surfaces without backdrop blur; controlled glow effects and shadows for mobile performance
+- Glass surfaces with moderate backdrop blur on sheets, dialogs, bottom navigation and toasts, gradient highlights and sheen sweeps, spring sheet/modal transitions and animated wheel glow; solid-color fallback when backdrop blur is unsupported
 - Lazy-loaded tool screens and ARION/info sheets reduce the initial bundle
-- Reduced-motion preferences respected
+- Reduced-motion preferences respected in both CSS animations and Framer Motion transitions
+- Android system bar colors and icon appearance follow the in-app light/dark theme
 
 ---
 

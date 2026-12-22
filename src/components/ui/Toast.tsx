@@ -19,7 +19,7 @@ export function Toast({ toast }: ToastProps) {
           exit={{ opacity: 0, y: 10, scale: 0.98 }}
           transition={{ type: "spring", stiffness: 430, damping: 32 }}
         >
-          <div className="max-w-[330px] rounded-full bg-[var(--toast-bg)] px-4 py-2.5 text-center text-[12.5px] font-semibold leading-5 text-[var(--toast-ink)] shadow-[0_18px_40px_-16px_rgba(10,10,16,0.7)]">
+          <div className="toast-pill max-w-[330px] rounded-full bg-[var(--toast-bg)] px-4 py-2.5 text-center text-[12.5px] font-semibold leading-5 text-[var(--toast-ink)]">
             {toast.text}
           </div>
         </motion.div>

@@ -53,7 +53,7 @@ export function ResultModal({ result, language, t, onClose, onSpinAgain, onShare
           <motion.button
             type="button"
             aria-label={t("result.close")}
-            className="absolute inset-0 h-full w-full bg-[var(--overlay)]"
+            className="glass-backdrop absolute inset-0 h-full w-full"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -64,11 +64,12 @@ export function ResultModal({ result, language, t, onClose, onSpinAgain, onShare
             role="dialog"
             aria-modal="true"
             aria-label={t("result.title")}
-            className="glass no-scrollbar relative max-h-[calc(100dvh-28px)] w-full max-w-[355px] overflow-y-auto overscroll-contain rounded-[32px] px-6 pb-5 pt-7 text-center"
-            initial={{ opacity: 0, scale: 0.92, y: 22 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: 14 }}
-            transition={{ type: "spring", stiffness: 350, damping: 28 }}
+            className="glass result-card no-scrollbar relative max-h-[calc(100dvh-28px)] w-full max-w-[355px] overflow-y-auto overscroll-contain rounded-[32px] px-6 pb-5 pt-7 text-center"
+            style={{ transformPerspective: 900 }}
+            initial={{ opacity: 0, scale: 0.88, y: 26, rotateX: 8 }}
+            animate={{ opacity: 1, scale: 1, y: 0, rotateX: 0 }}
+            exit={{ opacity: 0, scale: 0.94, y: 16, rotateX: 4 }}
+            transition={{ type: "spring", stiffness: 340, damping: 27, mass: 0.9 }}
           >
             <div className="pointer-events-none absolute inset-0" aria-hidden="true">
               {particles.map((particle) => (
@@ -108,21 +109,32 @@ export function ResultModal({ result, language, t, onClose, onSpinAgain, onShare
             </p>
 
             <motion.div
-              className="relative mx-auto mt-5 flex h-[92px] w-[92px] items-center justify-center rounded-full"
+              className="result-trophy relative mx-auto mt-5 flex h-[92px] w-[92px] items-center justify-center rounded-full"
               style={{ backgroundColor: result.item.color }}
-              initial={{ scale: 0.6, rotate: -8 }}
+              initial={{ scale: 0.55, rotate: -10 }}
               animate={{ scale: 1, rotate: 0 }}
-              transition={{ type: "spring", stiffness: 300, damping: 18, delay: 0.08 }}
+              transition={{ type: "spring", stiffness: 290, damping: 17, delay: 0.08 }}
             >
+              <motion.span
+                className="pointer-events-none absolute -inset-4 rounded-full border border-white/30"
+                initial={{ scale: 0.75, opacity: 0 }}
+                animate={{ scale: [0.92, 1.18, 0.92], opacity: [0.55, 0.1, 0.55] }}
+                transition={{ duration: 2.8, repeat: Infinity, ease: "easeInOut", delay: 0.35 }}
+                aria-hidden="true"
+              />
               <span
-                className="absolute inset-0 rounded-full opacity-30 blur-xl"
+                className="absolute inset-0 rounded-full opacity-35 blur-xl"
                 style={{ backgroundColor: result.item.color }}
+              />
+              <span
+                className="pointer-events-none absolute inset-0 rounded-full bg-[radial-gradient(110%_70%_at_30%_12%,rgba(255,255,255,0.55),transparent_48%)]"
+                aria-hidden="true"
               />
               <Trophy
                 size={38}
                 strokeWidth={1.7}
                 style={{ color: readableInk(result.item.color) }}
-                className="relative"
+                className="relative drop-shadow-[0_6px_12px_rgba(0,0,0,0.18)]"
               />
             </motion.div>
 

@@ -1,3 +1,4 @@
+import { motion } from "framer-motion";
 import { Grid2X2, History as HistoryIcon, Home, User } from "lucide-react";
 import type { Translate } from "../lib/i18n";
 
@@ -32,6 +33,13 @@ export function BottomNav({ tab, onChange, t }: BottomNavProps) {
               onClick={() => onChange(item.id)}
               className="nav-item"
             >
+              {active ? (
+                <motion.span
+                  layoutId="nav-active-pill"
+                  className="nav-active-pill"
+                  transition={{ type: "spring", stiffness: 430, damping: 34, mass: 0.8 }}
+                />
+              ) : null}
               <Icon size={19} strokeWidth={active ? 2.4 : 2} />
               <span>{t(item.labelKey)}</span>
             </button>
