@@ -90,6 +90,13 @@ public class TapsellBannerPlugin extends Plugin {
                 return;
             }
             attachInitializationListener();
+            if (!initialized) {
+                try {
+                    Tapsell.initialize(activity.getApplicationContext());
+                } catch (Throwable ignored) {
+                    // Initialization listener / timeout still handles the failure path.
+                }
+            }
             scheduleRequest();
         });
         call.resolve(stateObject());

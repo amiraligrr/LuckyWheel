@@ -7,6 +7,8 @@ if (localPropertiesFile.exists()) {
 }
 def tapsellAppId = localProperties.getProperty('TAPSELL_MEDIATION_APP_ID', '')
 def tapsellBannerZoneId = localProperties.getProperty('TAPSELL_BANNER_ZONE_ID', '')
+def arionApiKey = localProperties.getProperty('ARION_API_KEY', 'arion_pk_83c017e77e167ba0491d35cc91b85671e030')
+def arionBaseUrl = localProperties.getProperty('ARION_BASE_URL', 'https://arion.amiraligrr.ir/api/v1')
 
 def keystoreProperties = new Properties()
 def keystorePropertiesFile = rootProject.file('keystore.properties')
@@ -22,12 +24,14 @@ android {
         applicationId "wheel.amiraligrr.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0.0"
+        versionCode 2
+        versionName "2.0.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         multiDexEnabled true
         manifestPlaceholders = [TapsellMediationAppKey: tapsellAppId]
         buildConfigField "String", "TAPSELL_BANNER_ZONE_ID", "\"${tapsellBannerZoneId}\""
+        buildConfigField "String", "ARION_API_KEY", "\"${arionApiKey}\""
+        buildConfigField "String", "ARION_BASE_URL", "\"${arionBaseUrl}\""
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
@@ -70,6 +74,8 @@ dependencies {
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
+    implementation files('libs/arion-sdk.aar')
+    implementation "org.jetbrains.kotlin:kotlin-stdlib:2.2.10"
     implementation "ir.tapsell:tapsell:1.4.0-alpha04"
     implementation "ir.tapsell.mediation.adapter:legacy:1.4.0-alpha04"
     testImplementation "junit:junit:$junitVersion"

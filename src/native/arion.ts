@@ -1,0 +1,177 @@
+import { registerPlugin, type PluginListenerHandle } from "@capacitor/core";
+import { Capacitor } from "@capacitor/core";
+
+export interface ArionUser {
+  subject: string;
+  userId?: string | null;
+  username?: string | null;
+  displayName?: string | null;
+  firstName?: string | null;
+  lastName?: string | null;
+  pictureUrl?: string | null;
+  city?: string | null;
+  phoneNumber?: string | null;
+  phoneVerified?: boolean;
+}
+
+export interface ArionAchievement {
+  id: number;
+  code: string;
+  name: string;
+  description: string;
+  icon?: string | null;
+  points: number;
+  scope?: string | null;
+  appId?: string | null;
+  appName?: string | null;
+  unlocked: boolean;
+  unlockedAt?: string | null;
+  progressCurrent: number;
+  progressTarget: number;
+  featured?: boolean;
+  featuredPosition?: number | null;
+}
+
+export interface ArionPointEntry {
+  id: number;
+  points: number;
+  reason: string;
+  sourceType: string;
+  appId?: string | null;
+  appName?: string | null;
+  createdAt?: string | null;
+}
+
+export interface ArionPointsSummary {
+  balance: number;
+  lifetimeEarned: number;
+  history: ArionPointEntry[];
+}
+
+export interface ArionLeaderboardEntry {
+  rank: number;
+  userId: string;
+  displayName: string;
+  username?: string | null;
+  avatarUrl?: string | null;
+  points: number;
+}
+
+export interface ArionSupportTicket {
+  id: number;
+  ticketNo: string;
+  subject: string;
+  status: string;
+  priority: string;
+  createdAt?: string | null;
+  messagesCount: number;
+}
+
+export interface ArionSupportAttachment {
+  id: number;
+  originalName: string;
+  mime: string;
+  sizeBytes: number;
+  isImage: boolean;
+  url?: string | null;
+  createdAt?: string | null;
+}
+
+export interface ArionSupportMessage {
+  id: number;
+  senderType: "user" | "owner" | "system" | string;
+  senderName: string;
+  body?: string | null;
+  createdAt?: string | null;
+  attachments: ArionSupportAttachment[];
+}
+
+export interface ArionSupportTicketDetail {
+  id: number;
+  ticketNo: string;
+  subject: string;
+  description?: string | null;
+  status: string;
+  priority: string;
+  createdAt?: string | null;
+  updatedAt?: string | null;
+  closedAt?: string | null;
+  messages: ArionSupportMessage[];
+}
+
+export interface ArionBranding {
+  poweredBy: string;
+  networkName: string;
+  foundingLine: string;
+  fullAttribution: string;
+}
+
+export interface ArionStatus {
+  initialized: boolean;
+  connected: boolean;
+  installationId: string;
+  appId?: string | null;
+  signedIn: boolean;
+  user: ArionUser | null;
+  modules: Record<string, boolean>;
+  branding: ArionBranding;
+}
+
+export interface ArionSupportAttachmentInput {
+  filename: string;
+  dataBase64: string;
+}
+
+interface ArionPlugin {
+  getStatus(): Promise<ArionStatus>;
+  track(options: { name: string; properties?: Record<string, unknown> }): Promise<void>;
+  record(options: { schema: string; data: Record<string, unknown> }): Promise<{ id: number }>;
+  flush(): Promise<void>;
+  refreshConfig(): Promise<void>;
+  getConfigBool(options: { key: string; defaultValue?: boolean }): Promise<{ value: boolean }>;
+  login(): Promise<ArionUser>;
+  logout(): Promise<void>;
+  refreshUser(): Promise<ArionUser>;
+  getAchievements(): Promise<{ items: ArionAchievement[] }>;
+  getPoints(): Promise<ArionPointsSummary>;
+  getLeaderboard(options: {
+    period: string;
+    appId?: string | null;
+  }): Promise<{ items: ArionLeaderboardEntry[] }>;
+  setFeaturedAchievements(options: {
+    ids: number[];
+  }): Promise<{ items: ArionAchievement[] }>;
+  getSupportTickets(): Promise<{ items: ArionSupportTicket[] }>;
+  getSupportTicket(options: { id: number }): Promise<ArionSupportTicketDetail>;
+  submitSupportTicket(options: {
+    subject: string;
+    description: string;
+    priority?: string;
+    attachments?: ArionSupportAttachmentInput[];
+  }): Promise<ArionSupportTicket>;
+  replySupportTicket(options: {
+    id: number;
+    body: string;
+    attachments?: ArionSupportAttachmentInput[];
+  }): Promise<ArionSupportTicketDetail>;
+  syncCloud(options: { payload: string }): Promise<{ data: string }>;
+  share(options: { text: string; title?: string }): Promise<void>;
+  addListener(
+    eventName: "authChanged",
+    listener: (data: ArionUser | null) => void,
+  ): Promise<PluginListenerHandle>;
+}
+
+export const ArionNative = registerPlugin<ArionPlugin>("Arion");
+
+export function isArionNativeAvailable(): boolean {
+  return Capacitor.isNativePlatform() && Capacitor.isPluginAvailable("Arion");
+}
+
+export const FALLBACK_BRANDING: ArionBranding = {
+  poweredBy: "Powered by ARION",
+  networkName: "(Amiraligrr Resource & Infrastructure Operations Network)",
+  foundingLine: "founded by Amiraligrr , for everyone , everywhere",
+  fullAttribution:
+    "Powered by ARION\n(Amiraligrr Resource & Infrastructure Operations Network)\n\nfounded by Amiraligrr , for everyone , everywhere",
+};

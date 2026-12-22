@@ -2,6 +2,7 @@ import type { AppData, Language, Wheel, WheelItem } from "../types";
 import { PALETTE } from "./colors";
 import { createId } from "./id";
 import { createT, type TranslationKey } from "./i18n";
+import { templateColors } from "./random";
 
 export type PresetId = "raffle" | "names" | "food" | "decision" | "winner" | "party";
 export type PresetIcon = "trophy" | "users" | "utensils" | "scale" | "gift" | "sparkles";
@@ -115,7 +116,7 @@ export function makeItem(name: string, weight: number, color: string): WheelItem
   };
 }
 
-export function makeWheel(name: string, items: WheelItem[]): Wheel {
+export function makeWheel(name: string, items: WheelItem[], template: Wheel["template"] = "default"): Wheel {
   const now = Date.now();
   return {
     id: createId("wheel"),
@@ -123,6 +124,7 @@ export function makeWheel(name: string, items: WheelItem[]): Wheel {
     items,
     createdAt: now,
     updatedAt: now,
+    template,
   };
 }
 
@@ -138,23 +140,67 @@ export function wheelFromPreset(preset: PresetDefinition, language: Language): W
   return makeWheel(t(preset.nameKey), items);
 }
 
-export function createInitialData(): AppData {
-  const language: Language = "fa";
+export function createInitialData(language: Language = "fa"): AppData {
   const wheel = wheelFromPreset(PRESETS[0], language);
   return {
-    version: 1,
+    version: 2,
+    installationId: createId("install"),
+    onboarding: { completed: false },
+    profile: null,
+    settings: { language, theme: "dark" },
     wheels: [wheel],
     activeWheelId: wheel.id,
     history: [],
-    settings: { language },
+    lists: [],
+    toolState: {
+      diceType: 6,
+      diceCount: 1,
+      rnMin: "1",
+      rnMax: "100",
+      rnCount: "1",
+      rnUnique: true,
+      choiceDraft: "",
+      listDraft: "",
+      teamDraft: "",
+      teamCount: 2,
+      wheelTemplate: "default",
+    },
+    stats: {
+      distinctDays: [],
+      toolsUsed: [],
+      diceTypesUsed: [],
+      wheelTemplatesUsed: [],
+      randomNumberTotal: 0,
+      teamGenerationsTotal: 0,
+      wheelCreations: 0,
+      wheelSpins: 0,
+      choiceUses: 0,
+      coinFlips: 0,
+      diceRolls: 0,
+      numberRuns: 0,
+      yesNoUses: 0,
+      cardPicks: 0,
+      listPicks: 0,
+      appearanceChanges: 0,
+      bigWheelReached: false,
+      recentTools: [],
+    },
+    sync: { revision: 0, pending: [], accountUserId: null },
+    appFirstOpenTracked: false,
+    lastActiveDay: undefined,
   };
 }
 
-export function createBlankWheel(name: string, language: Language): Wheel {
+export function createBlankWheel(
+  name: string,
+  language: Language,
+  template: Wheel["template"] = "default",
+): Wheel {
   const prefix = language === "fa" ? "گزینه" : "Option";
-  const colors = [PALETTE[0], PALETTE[4], PALETTE[7], PALETTE[9]];
+  const colors = templateColors(template);
   return makeWheel(
     name,
-    colors.map((color, index) => makeItem(`${prefix} ${index + 1}`, 1, color)),
+    colors.slice(0, 4).map((color, index) => makeItem(`${prefix} ${index + 1}`, 1, color)),
+    template,
   );
 }

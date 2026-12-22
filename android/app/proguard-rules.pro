@@ -12,10 +12,11 @@
 #   public *;
 #}
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# ARION Android SDK
+-keep class com.amiraligrr.arion.** { *; }
+-keepclassmembers class com.amiraligrr.arion.** { *; }
+-dontwarn com.amiraligrr.arion.**
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# Capacitor plugins and native bridges
+-keep class wheel.amiraligrr.app.** { *; }
+-keepclassmembers class wheel.amiraligrr.app.** { *; }

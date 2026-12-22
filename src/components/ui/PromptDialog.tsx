@@ -73,7 +73,7 @@ export function PromptDialog({
           <motion.button
             type="button"
             aria-label={cancelLabel}
-            className="absolute inset-0 h-full w-full bg-[rgba(17,15,24,0.4)]"
+            className="absolute inset-0 h-full w-full bg-[var(--overlay)]"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -113,9 +113,9 @@ export function PromptDialog({
                   submit();
                 }
               }}
-              className="mt-1.5 h-12 w-full rounded-[14px] border border-[rgba(18,18,24,0.09)] bg-white/80 px-3.5 text-[15px] font-semibold text-ink outline-none transition focus:border-[rgba(18,18,24,0.26)] focus:bg-white"
+              className="field-input mt-1.5"
             />
-            {error ? <p className="mt-2 text-[12px] font-medium text-[#B42318]">{error}</p> : null}
+            {error ? <p className="mt-2 text-[12px] font-medium text-[var(--danger)]">{error}</p> : null}
             <div className="mt-5 flex gap-2.5">
               <button
                 type="button"

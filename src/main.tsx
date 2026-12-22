@@ -3,8 +3,7 @@ import { createRoot } from "react-dom/client";
 import { Capacitor } from "@capacitor/core";
 import { SplashScreen } from "@capacitor/splash-screen";
 import { StatusBar, Style } from "@capacitor/status-bar";
-import "@fontsource-variable/vazirmatn";
-import "@fontsource-variable/inter";
+import "./fonts.css";
 import "./styles.css";
 import { App } from "./App";
 

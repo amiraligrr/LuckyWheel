@@ -26,6 +26,7 @@ import { itemsCountLabel } from "../lib/i18n";
 import { IconButton } from "./ui/IconButton";
 import { Sheet } from "./ui/Sheet";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
+import { Wheel } from "./Wheel";
 
 interface ItemsSheetProps {
   open: boolean;
@@ -90,6 +91,33 @@ export function ItemsSheet({
     isValidWeight(parsedWeight) && previewTotal > 0
       ? formatPercent(itemProbability(parsedWeight, previewTotal), language)
       : null;
+
+  const previewItems = useMemo(() => {
+    if (!editor) return wheel.items;
+    const trimmed = name.trim();
+    if (editor.mode === "new") {
+      if (!trimmed) return wheel.items;
+      return [
+        ...wheel.items,
+        {
+          id: "__preview__",
+          name: trimmed,
+          weight: isValidWeight(parsedWeight) ? parsedWeight : 10,
+          color,
+        },
+      ];
+    }
+    return wheel.items.map((item) =>
+      item.id === editor.itemId
+        ? {
+            ...item,
+            name: trimmed || item.name,
+            weight: isValidWeight(parsedWeight) ? parsedWeight : item.weight,
+            color,
+          }
+        : item,
+    );
+  }, [color, editor, name, parsedWeight, wheel.items]);
 
   const beginAdd = () => {
     tap();
@@ -192,9 +220,32 @@ export function ItemsSheet({
       <Sheet
         open={open}
         onClose={onClose}
+        variant="editor"
         title={editor ? (editor.mode === "new" ? t("items.new") : t("items.edit")) : t("items.title")}
         subtitle={editor ? wheel.name : t("items.subtitle")}
         closeLabel={t("common.close")}
+        preview={
+          <div className="flex flex-col items-center gap-2">
+            <div className="w-[min(54vw,210px,32dvh)]">
+              <Wheel
+                items={previewItems}
+                spinning={false}
+                disabled={false}
+                spinLabel={t("home.spinAria")}
+                hubLabel={t("home.spin")}
+                countLabel={itemsCountLabel(language, previewItems.length)}
+                onSpin={() => {}}
+                onAddOption={() => {}}
+              />
+            </div>
+            <span className="chip">
+              <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--accent)]" />
+              <span className="max-w-[150px] truncate">{wheel.name}</span>
+              <span className="text-faint">·</span>
+              <span>{itemsCountLabel(language, previewItems.length)}</span>
+            </span>
+          </div>
+        }
         headerAction={
           editor ? (
             <IconButton label={t("common.back")} onClick={leaveEditor} className="mt-0.5 h-9 w-9">
@@ -204,10 +255,19 @@ export function ItemsSheet({
         }
         footer={
           editor ? (
-            <button type="button" onClick={save} className="primary-btn min-h-[52px] rounded-[17px] text-[14px] font-bold">
+            <button type="button" onClick={save} className="primary-btn text-[14px] font-bold">
               {t("common.save")}
             </button>
-          ) : undefined
+          ) : (
+            <button
+              type="button"
+              onClick={beginAdd}
+              className="primary-btn text-[14px] font-bold"
+            >
+              <Plus size={16} strokeWidth={2.2} />
+              {t("items.add")}
+            </button>
+          )
         }
       >
         {editor ? (
@@ -239,7 +299,7 @@ export function ItemsSheet({
                   }
                 }}
                 placeholder={t("items.namePlaceholder")}
-                className="mt-1.5 h-12 w-full rounded-[14px] border border-[rgba(18,18,24,0.09)] bg-white/85 px-3.5 text-[15px] font-semibold text-ink outline-none transition focus:border-[rgba(18,18,24,0.26)] focus:bg-white"
+                className="mt-1.5 h-12 w-full rounded-[14px] border border-[var(--line)] bg-[var(--input-bg)] px-3.5 text-[15px] font-semibold text-ink outline-none transition focus:border-[var(--accent)]"
               />
             </label>
 
@@ -259,13 +319,13 @@ export function ItemsSheet({
                     save();
                   }
                 }}
-                className="mt-1.5 h-12 w-full rounded-[14px] border border-[rgba(18,18,24,0.09)] bg-white/85 px-3.5 text-[15px] font-semibold text-ink outline-none transition focus:border-[rgba(18,18,24,0.26)] focus:bg-white"
+                className="mt-1.5 h-12 w-full rounded-[14px] border border-[var(--line)] bg-[var(--input-bg)] px-3.5 text-[15px] font-semibold text-ink outline-none transition focus:border-[var(--accent)]"
               />
               <span className="mt-1.5 block text-[10.5px] leading-5 text-muted">{t("items.weightHint")}</span>
             </label>
 
             {preview ? (
-              <p className="mt-2 rounded-[12px] bg-white/60 px-3 py-2 text-[11px] font-medium leading-5 text-[#55555d]">
+              <p className="mt-2 rounded-[12px] bg-[var(--surface-2)] px-3 py-2 text-[11px] font-medium leading-5 text-ink-soft">
                 {t("items.probabilityPreview", { percent: preview })}
               </p>
             ) : null}
@@ -287,8 +347,8 @@ export function ItemsSheet({
                       }}
                       className={`relative aspect-square rounded-full border transition ${
                         selected
-                          ? "scale-105 border-white shadow-[0_0_0_2px_rgba(17,17,20,0.75),0_6px_14px_-8px_rgba(17,17,20,0.4)]"
-                          : "border-white/70"
+                          ? "scale-105 border-[var(--ink)] shadow-[0_0_0_2px_var(--ink)]"
+                          : "border-[var(--line)]"
                       }`}
                       style={{ backgroundColor: swatch }}
                     >
@@ -307,13 +367,13 @@ export function ItemsSheet({
             </div>
 
             {error ? (
-              <p className="mt-4 rounded-[12px] bg-[#FEF3F2] px-3 py-2 text-[11.5px] font-semibold leading-5 text-[#B42318]">
+              <p className="mt-4 rounded-[12px] bg-[var(--danger-soft)] px-3 py-2 text-[11.5px] font-semibold leading-5 text-[var(--danger)]">
                 {error}
               </p>
             ) : null}
 
             {editor.mode === "edit" && editingItem ? (
-              <div className="mt-6 rounded-[18px] border border-[var(--hairline)] bg-white/45 p-2">
+              <div className="mt-6 rounded-[18px] border border-[var(--hairline)] bg-[var(--surface-2)] p-2">
                 <div className="flex gap-2">
                   <button
                     type="button"
@@ -337,7 +397,7 @@ export function ItemsSheet({
                 <button
                   type="button"
                   onClick={() => requestDelete(editingItem)}
-                  className="mt-2 flex h-10 w-full items-center justify-center gap-1.5 rounded-[13px] text-[11.5px] font-semibold text-[#D92D20] transition active:bg-[#FEF3F2]"
+                  className="mt-2 flex h-10 w-full items-center justify-center gap-1.5 rounded-[13px] text-[11.5px] font-semibold text-[var(--danger)] transition active:bg-[var(--danger-soft)]"
                 >
                   <Trash2 size={14} />
                   {t("common.delete")}
@@ -347,14 +407,14 @@ export function ItemsSheet({
           </div>
         ) : (
           <div>
-            <div className="soft-card rounded-[22px] p-4">
+            <div className="soft-card rounded-[20px] p-3.5">
               <div className="flex items-baseline justify-between gap-3">
                 <span className="text-[11px] font-semibold text-muted">{t("items.total")}</span>
-                <span className="text-[17px] font-bold tracking-[-0.02em]">
+                <span className="text-[16px] font-bold tracking-[-0.02em]">
                   {formatWeight(totalWeight, language)}
                 </span>
               </div>
-              <div className="mt-3 flex h-2 overflow-hidden rounded-full bg-black/[0.05]">
+              <div className="mt-2.5 flex h-2 overflow-hidden rounded-full bg-[var(--surface-2)]">
                 {segments.map((segment) => (
                   <span
                     key={segment.item.id}
@@ -371,7 +431,7 @@ export function ItemsSheet({
                 <span>{itemsCountLabel(language, wheel.items.length)}</span>
               </div>
               {!validation.ok ? (
-                <p className="mt-3 text-[10.5px] font-medium leading-5 text-[#B42318]">
+                <p className="mt-3 text-[10.5px] font-medium leading-5 text-[var(--danger)]">
                   {validation.issue === "weight"
                     ? t("items.validationWeight")
                     : validation.issue === "empty"
@@ -383,11 +443,11 @@ export function ItemsSheet({
               ) : null}
             </div>
 
-            <div className="mt-4 space-y-2">
+            <div className="mt-3 space-y-2">
               {wheel.items.length === 0 ? (
-                <div className="flex flex-col items-center justify-center rounded-[22px] border border-dashed border-[rgba(18,18,24,0.12)] bg-white/35 px-5 py-10 text-center">
-                  <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white/85 text-muted">
-                    <Plus size={21} />
+                <div className="flex flex-col items-center justify-center rounded-[20px] border border-dashed border-[var(--line-strong)] bg-[var(--surface-translucent)] px-5 py-8 text-center">
+                  <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[var(--surface-2)] text-muted">
+                    <Plus size={20} />
                   </span>
                   <p className="mt-3 text-[13px] font-semibold">{t("items.empty")}</p>
                   <p className="mt-1 text-[11px] text-muted">{t("items.emptyHint")}</p>
@@ -400,40 +460,31 @@ export function ItemsSheet({
                       key={item.id}
                       type="button"
                       onClick={() => beginEdit(item)}
-                      className="soft-card flex w-full items-center gap-3 rounded-[18px] p-3 text-start pressable"
+                      className="soft-card flex w-full items-center gap-3 rounded-[16px] p-2.5 text-start pressable"
                     >
                       <span
                         className="h-2.5 w-2.5 shrink-0 rounded-full"
                         style={{ backgroundColor: item.color }}
                       />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[13.5px] font-semibold leading-5">
+                        <span className="block truncate text-[13px] font-semibold leading-5">
                           {item.name}
                         </span>
-                        <span className="mt-0.5 block text-[10.5px] font-medium text-muted">
+                        <span className="mt-0.5 block text-[10px] font-medium text-muted">
                           {t("items.weightValue", {
                             weight: formatWeight(item.weight, language),
                           })}
                         </span>
                       </span>
-                      <span className="shrink-0 rounded-full bg-black/[0.045] px-2.5 py-1 text-[10.5px] font-bold">
+                      <span className="shrink-0 rounded-full bg-[var(--surface-2)] px-2.5 py-1 text-[10.5px] font-bold">
                         {formatPercent(probability, language)}
                       </span>
-                      <RowChevron size={14} className="shrink-0 text-[#b0b0b8]" />
+                      <RowChevron size={14} className="shrink-0 text-faint" />
                     </button>
                   );
                 })
               )}
             </div>
-
-            <button
-              type="button"
-              onClick={beginAdd}
-              className="mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-[16px] border border-dashed border-[rgba(18,18,24,0.16)] bg-white/35 text-[12.5px] font-semibold text-[#55555d] transition active:scale-[0.99] active:bg-white/70"
-            >
-              <Plus size={16} strokeWidth={2.2} />
-              {t("items.add")}
-            </button>
           </div>
         )}
       </Sheet>

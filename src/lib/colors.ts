@@ -13,6 +13,21 @@ export const PALETTE = [
   "#F472B6",
 ] as const;
 
+export const ACCENT_COLORS = [
+  "#8B5CF6",
+  "#A855F7",
+  "#00BFEA",
+  "#F472B6",
+  "#34D399",
+  "#FBBF24",
+  "#F87171",
+  "#60A5FA",
+  "#FB923C",
+  "#A3E635",
+  "#2DD4BF",
+  "#E879F9",
+] as const;
+
 export type PaletteColor = (typeof PALETTE)[number];
 
 export function isHexColor(value: unknown): value is string {

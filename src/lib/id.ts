@@ -19,3 +19,20 @@ export function randomUnit(): number {
   }
   return Math.random();
 }
+
+/** Uniform integer in [min, max] (inclusive). */
+export function randomInt(min: number, max: number, random: () => number = randomUnit): number {
+  const low = Math.ceil(min);
+  const high = Math.floor(max);
+  if (high < low) return low;
+  return low + Math.floor(random() * (high - low + 1));
+}
+
+export function shuffle<T>(values: readonly T[], random: () => number = randomUnit): T[] {
+  const copy = [...values];
+  for (let index = copy.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(random() * (index + 1));
+    [copy[index], copy[swapIndex]] = [copy[swapIndex], copy[index]];
+  }
+  return copy;
+}

@@ -3,6 +3,8 @@
 # Built application files
 *.apk
 *.aar
+# The ARION SDK AAR is vendored so the Android project builds without the ARION repo.
+!app/libs/arion-sdk.aar
 *.ap_
 *.aab
 

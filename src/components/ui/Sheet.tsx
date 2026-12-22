@@ -12,6 +12,8 @@ interface SheetProps {
   footer?: ReactNode;
   headerAction?: ReactNode;
   closeLabel: string;
+  variant?: "full" | "editor";
+  preview?: ReactNode;
 }
 
 export function Sheet({
@@ -23,8 +25,11 @@ export function Sheet({
   footer,
   headerAction,
   closeLabel,
+  variant = "full",
+  preview,
 }: SheetProps) {
   const closeRef = useRef<HTMLButtonElement>(null);
+  const isEditor = variant === "editor";
 
   useEffect(() => {
     if (!open) return;
@@ -42,14 +47,79 @@ export function Sheet({
     };
   }, [open, onClose]);
 
+  const panel = (
+    <motion.section
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+      className={
+        isEditor
+          ? "sheet-surface relative z-10 mx-auto flex max-h-[min(64dvh,640px)] w-full max-w-[480px] flex-col overflow-hidden rounded-t-[28px] border-t border-[var(--line)] shadow-[0_-24px_70px_-30px_rgba(10,8,24,0.5)]"
+          : "sheet-surface absolute inset-x-0 bottom-0 top-[max(10px,env(safe-area-inset-top))] mx-auto flex w-full max-w-[480px] flex-col overflow-hidden rounded-t-[30px] border-t border-[var(--line)] shadow-[0_-24px_80px_-30px_rgba(22,18,40,0.45)] sm:top-[max(18px,env(safe-area-inset-top))] sm:rounded-t-[34px]"
+      }
+      initial={{ y: "100%" }}
+      animate={{ y: 0 }}
+      exit={{ y: "100%" }}
+      transition={{ type: "spring", stiffness: 360, damping: 34, mass: 0.9 }}
+    >
+      <div className="flex justify-center pb-1 pt-2.5">
+        <div className="h-[5px] w-9 rounded-full bg-[var(--line-strong)]" />
+      </div>
+      <header className={`flex items-start gap-3 px-5 pb-3 ${isEditor ? "pt-0.5" : "pt-1"}`}>
+        <div className="min-w-0 flex-1">
+          <h2
+            className={`truncate font-bold tracking-[-0.01em] text-ink ${
+              isEditor ? "text-[19px]" : "text-[22px]"
+            }`}
+          >
+            {title}
+          </h2>
+          {subtitle ? (
+            <p className="mt-0.5 truncate text-[11.5px] font-medium text-muted">{subtitle}</p>
+          ) : null}
+        </div>
+        {headerAction}
+        <button
+          ref={closeRef}
+          type="button"
+          aria-label={closeLabel}
+          onClick={onClose}
+          className="icon-btn -me-1 mt-0.5 h-9 w-9"
+        >
+          <X size={17} strokeWidth={2.2} />
+        </button>
+      </header>
+      <div
+        className={`no-scrollbar flex-1 overflow-y-auto overscroll-contain px-5 ${
+          footer ? "pb-4" : "pb-8"
+        }`}
+      >
+        {children}
+      </div>
+      {footer ? (
+        <div className="border-t border-[var(--hairline)] bg-[var(--sheet-bg)]/95 px-5 pb-[calc(env(safe-area-inset-bottom)+12px)] pt-3">
+          {footer}
+        </div>
+      ) : null}
+    </motion.section>
+  );
+
   return createPortal(
     <AnimatePresence>
       {open ? (
-        <div className="fixed inset-0 z-50">
+        <div
+          className={
+            isEditor
+              ? "editor-backdrop fixed inset-0 z-50 flex flex-col"
+              : "fixed inset-0 z-50"
+          }
+        >
           <motion.button
             type="button"
             aria-label={closeLabel}
-            className="absolute inset-0 h-full w-full bg-[rgba(20,18,28,0.3)]"
+            className={`absolute inset-0 h-full w-full ${
+              isEditor ? "" : "bg-[var(--overlay)]"
+            }`}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -57,46 +127,22 @@ export function Sheet({
             onClick={onClose}
             tabIndex={-1}
           />
-          <motion.section
-            role="dialog"
-            aria-modal="true"
-            aria-label={title}
-            className="sheet-surface absolute inset-x-0 bottom-0 top-[max(10px,env(safe-area-inset-top))] mx-auto flex w-full max-w-[480px] flex-col overflow-hidden rounded-t-[30px] border-t border-white/80 shadow-[0_-24px_80px_-30px_rgba(22,18,40,0.45)] sm:top-[max(18px,env(safe-area-inset-top))] sm:rounded-t-[34px]"
-            initial={{ y: "100%" }}
-            animate={{ y: 0 }}
-            exit={{ y: "100%" }}
-            transition={{ type: "spring", stiffness: 360, damping: 34, mass: 0.9 }}
-          >
-            <div className="flex justify-center pb-1 pt-2.5">
-              <div className="h-[5px] w-9 rounded-full bg-[rgba(18,18,24,0.14)]" />
-            </div>
-            <header className="flex items-start gap-3 px-5 pb-3 pt-1">
-              <div className="min-w-0 flex-1">
-                <h2 className="truncate text-[22px] font-bold tracking-[-0.01em] text-ink">{title}</h2>
-                {subtitle ? (
-                  <p className="mt-0.5 truncate text-[12px] font-medium text-muted">{subtitle}</p>
-                ) : null}
-              </div>
-              {headerAction}
-              <button
-                ref={closeRef}
-                type="button"
-                aria-label={closeLabel}
-                onClick={onClose}
-                className="icon-btn -me-1 mt-0.5 h-9 w-9"
+          {isEditor ? (
+            <>
+              <motion.div
+                className="pointer-events-none relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center px-6 pb-2 pt-[calc(env(safe-area-inset-top)+8px)]"
+                initial={{ opacity: 0, scale: 0.94 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.96 }}
+                transition={{ duration: 0.22, ease: "easeOut" }}
               >
-                <X size={17} strokeWidth={2.2} />
-              </button>
-            </header>
-            <div className="no-scrollbar flex-1 overflow-y-auto overscroll-contain px-5 pb-8">
-              {children}
-            </div>
-            {footer ? (
-              <div className="border-t border-[var(--hairline)] bg-[#f7f7f9]/95 px-5 pb-[calc(env(safe-area-inset-bottom)+14px)] pt-3">
-                {footer}
-              </div>
-            ) : null}
-          </motion.section>
+                {preview}
+              </motion.div>
+              {panel}
+            </>
+          ) : (
+            panel
+          )}
         </div>
       ) : null}
     </AnimatePresence>,

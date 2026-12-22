@@ -2,16 +2,16 @@ import { CapacitorConfig } from "@capacitor/cli";
 
 const config: CapacitorConfig = {
   appId: "wheel.amiraligrr.app",
-  appName: "چرخونه شانسی",
+  appName: "Lucky Wheel",
   webDir: "dist",
   android: {
-    backgroundColor: "#F6F6F8",
+    backgroundColor: "#F7F8FC",
   },
   plugins: {
     SplashScreen: {
-      launchShowDuration: 900,
+      launchShowDuration: 700,
       launchAutoHide: true,
-      backgroundColor: "#F6F6F8",
+      backgroundColor: "#F7F8FC",
       androidSplashResourceName: "splash",
       androidScaleType: "CENTER_CROP",
       showSpinner: false,

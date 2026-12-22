@@ -135,14 +135,14 @@ export const Wheel = forwardRef<WheelHandle, WheelProps>(function Wheel(
   if (items.length === 0) {
     return (
       <div className="wheel-stage">
-        <div className="absolute inset-[3%] rounded-full border border-dashed border-[rgba(18,18,24,0.14)] bg-white/35" />
+        <div className="absolute inset-[3%] rounded-full border border-dashed border-[var(--line-strong)] bg-[var(--surface-translucent)]" />
         <button
           type="button"
           onClick={onAddOption}
           aria-label={spinLabel}
           className="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-full text-muted transition active:scale-[0.99]"
         >
-          <span className="flex h-16 w-16 items-center justify-center rounded-full bg-white/85 shadow-[0_16px_34px_-20px_rgba(20,20,40,0.35)]">
+          <span className="flex h-16 w-16 items-center justify-center rounded-full bg-[var(--surface)] shadow-[0_16px_34px_-20px_rgba(20,20,40,0.35)]">
             <Plus size={24} strokeWidth={2.2} />
           </span>
           <span className="max-w-[180px] text-center text-[12px] font-semibold leading-5">
@@ -164,8 +164,8 @@ export const Wheel = forwardRef<WheelHandle, WheelProps>(function Wheel(
           role="img"
           aria-label={countLabel}
         >
-          <circle cx={CX} cy={CY} r={189} fill="rgba(255,255,255,0.72)" />
-          <circle cx={CX} cy={CY} r={187} fill="none" stroke="rgba(18,18,24,0.055)" strokeWidth="1.5" />
+          <circle cx={CX} cy={CY} r={189} fill="var(--wheel-rim)" />
+          <circle cx={CX} cy={CY} r={187} fill="none" stroke="var(--wheel-line)" strokeWidth="1.5" />
           <g ref={rotorRef} className="wheel-rotor">
             {items.length === 1 ? (
               <circle
@@ -173,7 +173,7 @@ export const Wheel = forwardRef<WheelHandle, WheelProps>(function Wheel(
                 cy={CY}
                 r={R}
                 fill={items[0].color}
-                stroke="rgba(255,255,255,0.92)"
+                stroke="var(--wheel-stroke)"
                 strokeWidth="3"
               />
             ) : (
@@ -182,7 +182,7 @@ export const Wheel = forwardRef<WheelHandle, WheelProps>(function Wheel(
                   key={segment.item.id}
                   d={segmentPath(segment.startAngle, segment.endAngle)}
                   fill={segment.item.color}
-                  stroke="rgba(255,255,255,0.9)"
+                  stroke="var(--wheel-stroke)"
                   strokeWidth="2.4"
                   strokeLinejoin="round"
                 />
@@ -247,8 +247,8 @@ export const Wheel = forwardRef<WheelHandle, WheelProps>(function Wheel(
             })}
           </g>
 
-          <circle cx={CX} cy={CY} r={R + 9} fill="none" stroke="rgba(255,255,255,0.95)" strokeWidth="18" />
-          <circle cx={CX} cy={CY} r={R + 18} fill="none" stroke="rgba(18,18,24,0.065)" strokeWidth="1.2" />
+          <circle cx={CX} cy={CY} r={R + 9} fill="none" stroke="var(--wheel-outer)" strokeWidth="18" />
+          <circle cx={CX} cy={CY} r={R + 18} fill="none" stroke="var(--wheel-line)" strokeWidth="1.2" />
         </svg>
       </div>
 
@@ -279,9 +279,9 @@ export const Wheel = forwardRef<WheelHandle, WheelProps>(function Wheel(
         disabled={disabled || spinning}
         aria-label={spinLabel}
         aria-busy={spinning}
-        className="absolute left-1/2 top-1/2 z-10 flex aspect-square w-[25%] -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center gap-0.5 rounded-full border border-white/90 bg-[linear-gradient(160deg,rgba(255,255,255,0.99),rgba(248,248,250,0.92))] text-ink shadow-[0_1px_0_rgba(255,255,255,0.9)_inset,0_14px_34px_-14px_rgba(20,18,40,0.45),0_0_0_1px_rgba(18,18,24,0.05)] transition duration-200 active:scale-[0.955] disabled:opacity-80"
+        className="absolute left-1/2 top-1/2 z-10 flex aspect-square w-[25%] -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center gap-0.5 rounded-full border border-[var(--wheel-stroke)] bg-[linear-gradient(160deg,var(--hub-a),var(--hub-b))] text-ink shadow-[0_1px_0_rgba(255,255,255,0.35)_inset,0_14px_34px_-14px_rgba(20,18,40,0.45),0_0_0_1px_var(--line)] transition duration-200 active:scale-[0.955] disabled:opacity-80"
       >
-        <span className="absolute inset-[7%] rounded-full border border-[rgba(18,18,24,0.055)]" />
+        <span className="absolute inset-[7%] rounded-full border border-[var(--line)]" />
         <Sparkles
           size={18}
           strokeWidth={2.1}

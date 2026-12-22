@@ -38,16 +38,12 @@ export function InfoSheet({ open, kind, language, t, onClose, onBack }: InfoShee
       }
     >
       <div className="soft-card rounded-[24px] p-5">
-        <div className="flex h-12 w-12 items-center justify-center rounded-[16px] bg-[rgba(18,18,24,0.05)] text-[#44444c]">
-          {kind === "privacy" ? (
-            <ShieldCheck size={22} strokeWidth={1.9} />
-          ) : (
-            <FileText size={22} strokeWidth={1.9} />
-          )}
+        <div className="flex h-12 w-12 items-center justify-center rounded-[16px] bg-[var(--accent-soft)] text-[var(--accent)]">
+          {kind === "privacy" ? <ShieldCheck size={22} strokeWidth={1.9} /> : <FileText size={22} strokeWidth={1.9} />}
         </div>
         <div className="mt-5 space-y-4">
           {paragraphs.map((paragraph, index) => (
-            <p key={index} className="text-[12.5px] leading-7 text-[#55555d]">
+            <p key={index} className="text-[12.5px] leading-7 text-ink-soft">
               {paragraph}
             </p>
           ))}

@@ -1,48 +1,92 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Loader2 } from "lucide-react";
 import { Capacitor } from "@capacitor/core";
 import { App as CapacitorApp } from "@capacitor/app";
 import { Haptics, ImpactStyle, NotificationType } from "@capacitor/haptics";
-import {
-  ChevronDown,
-  CircleDot,
-  History as HistoryIcon,
-  ListChecks,
-  Loader2,
-  Plus,
-  SlidersHorizontal,
-  Sparkles,
-} from "lucide-react";
-import type { AppData, HistoryEntry, Language, Result, Wheel as WheelModel, WheelItem } from "./types";
+import { StatusBar, Style as StatusBarStyle } from "@capacitor/status-bar";
+import type {
+  AppData,
+  DieType,
+  HistoryEntry,
+  Language,
+  LocalProfile,
+  PendingChange,
+  Result,
+  SavedList,
+  ThemeMode,
+  ToolId,
+  Wheel as WheelModel,
+  WheelTemplate,
+} from "./types";
 import type { WheelIssue } from "./lib/wheel";
 import { buildSpinPlan, itemProbability, validateWheel } from "./lib/wheel";
-import { createT, itemsCountLabel, type Translate } from "./lib/i18n";
+import { createT, itemsCountLabel, type Translate, type TranslationKey } from "./lib/i18n";
 import { HISTORY_LIMIT, loadData, saveData } from "./lib/storage";
-import {
-  createBlankWheel,
-  createInitialData,
-  wheelFromPreset,
-  type PresetDefinition,
-} from "./lib/presets";
+import { createBlankWheel, createInitialData, wheelFromPreset, type PresetDefinition } from "./lib/presets";
 import { createId } from "./lib/id";
-import { Wheel, type WheelHandle } from "./components/Wheel";
-import { ResultModal } from "./components/ResultModal";
+import { templateColors, type CoinSide, type PlayingCard } from "./lib/random";
+import { formatPercent } from "./lib/format";
+import { arion } from "./lib/arion";
+import { trackEvent, type AnalyticsProperties } from "./lib/analytics";
+import {
+  applySyncPatch,
+  cloudHasContent,
+  collectLocalChanges,
+  localHasContent,
+  parseSyncResponse,
+  pushAndPull,
+  queueChange,
+  queueChanges,
+  replaceWithCloud,
+  type ServerSyncItem,
+} from "./lib/sync";
+import { ACHIEVEMENT_DEF_MAP, computeLocalAchievements, type LocalAchievement } from "./lib/achievements";
+import { TOOL_META } from "./lib/toolMeta";
+import { FALLBACK_BRANDING, type ArionAchievement, type ArionPointsSummary, type ArionStatus, type ArionUser } from "./native/arion";
+import { Onboarding } from "./components/Onboarding";
+import { BottomNav, type MainTab } from "./components/BottomNav";
+import { HomeTab } from "./components/HomeTab";
+import { ToolsTab } from "./components/ToolsTab";
+import { HistoryTab } from "./components/HistoryTab";
+import { ProfileTab } from "./components/ProfileTab";
+import { SettingsSheet } from "./components/SettingsSheet";
+import { AdsSlot } from "./components/AdsSlot";
+import type { WheelHandle } from "./components/Wheel";
 import { ItemsSheet } from "./components/ItemsSheet";
 import { WheelsSheet } from "./components/WheelsSheet";
-import { HistorySheet } from "./components/HistorySheet";
-import { SettingsSheet } from "./components/SettingsSheet";
-import { InfoSheet } from "./components/InfoSheet";
-import { Attribution } from "./components/Attribution";
-import { AdsSlot } from "./components/AdsSlot";
-import { IconButton } from "./components/ui/IconButton";
+import { ResultModal } from "./components/ResultModal";
 import { PromptDialog } from "./components/ui/PromptDialog";
 import { ConfirmDialog } from "./components/ui/ConfirmDialog";
 import { Toast } from "./components/ui/Toast";
+import { ProfileFormDialog } from "./components/ProfileFormDialog";
+import { LogoutDialog } from "./components/LogoutDialog";
+import { MergeDialog } from "./components/MergeDialog";
+import { AchievementToast, type AchievementNotice } from "./components/AchievementToast";
+import { ToolIcon } from "./components/ToolIcon";
 
-type Overlay = "items" | "wheels" | "history" | "settings" | "privacy" | "terms" | null;
+const WheelScreen = lazy(() => import("./components/WheelScreen").then((m) => ({ default: m.WheelScreen })));
+const DiceTool = lazy(() => import("./components/DiceTool").then((m) => ({ default: m.DiceTool })));
+const CoinTool = lazy(() => import("./components/CoinTool").then((m) => ({ default: m.CoinTool })));
+const RandomNumberTool = lazy(() =>
+  import("./components/RandomNumberTool").then((m) => ({ default: m.RandomNumberTool })),
+);
+const ChoiceTool = lazy(() => import("./components/ChoiceTool").then((m) => ({ default: m.ChoiceTool })));
+const TeamTool = lazy(() => import("./components/TeamTool").then((m) => ({ default: m.TeamTool })));
+const YesNoTool = lazy(() => import("./components/YesNoTool").then((m) => ({ default: m.YesNoTool })));
+const CardTool = lazy(() => import("./components/CardTool").then((m) => ({ default: m.CardTool })));
+const AchievementsSheet = lazy(() =>
+  import("./components/AchievementsSheet").then((m) => ({ default: m.AchievementsSheet })),
+);
+const LeaderboardSheet = lazy(() =>
+  import("./components/LeaderboardSheet").then((m) => ({ default: m.LeaderboardSheet })),
+);
+const SupportSheet = lazy(() =>
+  import("./components/SupportSheet").then((m) => ({ default: m.SupportSheet })),
+);
+const InfoSheet = lazy(() => import("./components/InfoSheet").then((m) => ({ default: m.InfoSheet })));
 
-type WheelPromptState =
-  | { mode: "create" }
-  | { mode: "rename"; wheelId: string; initialValue: string };
+type Overlay = "settings" | "privacy" | "terms" | "wheels" | "items" | null;
+type ArionSheet = "achievements" | "leaderboard" | "support" | null;
 
 interface ConfirmState {
   title: string;
@@ -50,6 +94,41 @@ interface ConfirmState {
   confirmLabel: string;
   destructive?: boolean;
   onConfirm: () => void;
+}
+
+type WheelPromptState =
+  | { mode: "create" }
+  | { mode: "rename"; wheelId: string; initialValue: string };
+
+interface MergeState {
+  open: boolean;
+  busy: boolean;
+  user: ArionUser;
+  cloudItems: ServerSyncItem[];
+  revision: number;
+}
+
+const INITIAL_ARION_STATUS: ArionStatus = {
+  initialized: false,
+  connected: false,
+  installationId: "",
+  appId: null,
+  signedIn: false,
+  user: null,
+  modules: {},
+  branding: FALLBACK_BRANDING,
+};
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
+
+function useOpened(active: boolean): boolean {
+  const [opened, setOpened] = useState(active);
+  useEffect(() => {
+    if (active) setOpened(true);
+  }, [active]);
+  return opened || active;
 }
 
 function validationMessage(t: Translate, issue?: WheelIssue): string {
@@ -79,29 +158,163 @@ function uniqueWheelName(base: string, wheels: WheelModel[]): string {
   return candidate;
 }
 
-function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => window.setTimeout(resolve, ms));
+function localDayKey(timestamp = Date.now()): string {
+  const date = new Date(timestamp);
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
+function achievementName(t: Translate, item: { code: string; name: string }): string {
+  return ACHIEVEMENT_DEF_MAP.has(item.code)
+    ? t(`ach.${item.code}.name` as TranslationKey)
+    : item.name;
+}
+
+function addHistoryEntry(
+  prev: AppData,
+  partial: Omit<HistoryEntry, "id" | "timestamp">,
+  timestamp: number,
+  signedIn: boolean,
+): AppData {
+  const entry: HistoryEntry = { id: createId("history"), timestamp, ...partial };
+  let next: AppData = { ...prev, history: [entry, ...prev.history].slice(0, HISTORY_LIMIT) };
+  if (signedIn) {
+    next = queueChange(next, {
+      collection: "history",
+      itemId: entry.id,
+      data: entry,
+      deleted: false,
+      updatedAt: timestamp,
+    });
+  }
+  return next;
+}
+
+function withToolUsed(prev: AppData, tool: ToolId): AppData {
+  const toolsUsed = prev.stats.toolsUsed.includes(tool)
+    ? prev.stats.toolsUsed
+    : [...prev.stats.toolsUsed, tool];
+  const recentTools = [tool, ...prev.stats.recentTools.filter((item) => item !== tool)].slice(0, 6);
+  return { ...prev, stats: { ...prev.stats, toolsUsed, recentTools } };
+}
+
+function distinctToolCount(prev: AppData, tool: ToolId): number {
+  return prev.stats.toolsUsed.includes(tool)
+    ? prev.stats.toolsUsed.length
+    : prev.stats.toolsUsed.length + 1;
+}
+
+function distinctDiceCount(prev: AppData, sides: DieType): number {
+  return prev.stats.diceTypesUsed.includes(sides)
+    ? prev.stats.diceTypesUsed.length
+    : prev.stats.diceTypesUsed.length + 1;
+}
+
+function distinctTemplateCount(prev: AppData, template: WheelTemplate): number {
+  return prev.stats.wheelTemplatesUsed.includes(template)
+    ? prev.stats.wheelTemplatesUsed.length
+    : prev.stats.wheelTemplatesUsed.length + 1;
 }
 
 export function App() {
   const [data, setData] = useState<AppData>(() => loadData());
   const language = data.settings.language;
   const t = useMemo(() => createT(language), [language]);
-  const activeWheel = data.wheels.find((wheel) => wheel.id === data.activeWheelId) ?? data.wheels[0];
+  const tRef = useRef(t);
+  tRef.current = t;
+  const dataRef = useRef(data);
+  dataRef.current = data;
 
+  const [tab, setTab] = useState<MainTab>("home");
+  const [activeTool, setActiveTool] = useState<ToolId | null>(null);
   const [overlay, setOverlay] = useState<Overlay>(null);
+  const [arionSheet, setArionSheet] = useState<ArionSheet>(null);
   const [result, setResult] = useState<Result | null>(null);
   const [spinning, setSpinning] = useState(false);
   const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
+  const [achievementToast, setAchievementToast] = useState<AchievementNotice | null>(null);
   const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
   const [wheelPrompt, setWheelPrompt] = useState<WheelPromptState | null>(null);
+  const [profileDialogOpen, setProfileDialogOpen] = useState(false);
+  const [logoutDialogOpen, setLogoutDialogOpen] = useState(false);
+  const [mergeDialog, setMergeDialog] = useState<MergeState | null>(null);
+
+  const [arionStatus, setArionStatus] = useState<ArionStatus>(INITIAL_ARION_STATUS);
+  const [arionAchievements, setArionAchievements] = useState<ArionAchievement[] | null>(null);
+  const [arionPoints, setArionPoints] = useState<ArionPointsSummary | null>(null);
+  const [arionLoading, setArionLoading] = useState(false);
+  const [loggingIn, setLoggingIn] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+  const [syncError, setSyncError] = useState(false);
+  const [online, setOnline] = useState(() => (typeof navigator !== "undefined" ? navigator.onLine : true));
+  const [adsEnabled, setAdsEnabled] = useState(false);
+  const [resolvedTheme, setResolvedTheme] = useState<"light" | "dark">(() => {
+    if (typeof window === "undefined") return "dark";
+    return data.settings.theme === "system"
+      ? window.matchMedia("(prefers-color-scheme: dark)").matches
+        ? "dark"
+        : "light"
+      : data.settings.theme;
+  });
+  const infoMounted = useOpened(overlay === "privacy" || overlay === "terms");
+  const achievementsMounted = useOpened(arionSheet === "achievements");
+  const leaderboardMounted = useOpened(arionSheet === "leaderboard");
+  const supportMounted = useOpened(arionSheet === "support");
+
+  const signedIn = arionStatus.signedIn && arionStatus.user !== null;
+  const statusRef = useRef(arionStatus);
+  statusRef.current = arionStatus;
+  const signedInRef = useRef(signedIn);
+  signedInRef.current = signedIn;
 
   const wheelRef = useRef<WheelHandle>(null);
   const toastCounter = useRef(0);
+  const spinningRef = useRef(false);
+  const bootRef = useRef(false);
+  const syncInFlightRef = useRef(false);
+  const accountLinkInFlightRef = useRef(false);
+  const initialSyncDoneRef = useRef(false);
+  const refreshTimerRef = useRef<number | null>(null);
+  const seenServerUnlockedRef = useRef<Set<string> | null>(null);
+  const localAchRef = useRef<Map<string, LocalAchievement> | null>(null);
+  const backStateRef = useRef({
+    spinning,
+    overlay,
+    arionSheet,
+    result,
+    activeTool,
+    tab,
+    wheelPrompt,
+    confirmState,
+    profileDialogOpen,
+    logoutDialogOpen,
+    mergeDialog,
+  });
+  backStateRef.current = {
+    spinning,
+    overlay,
+    arionSheet,
+    result,
+    activeTool,
+    tab,
+    wheelPrompt,
+    confirmState,
+    profileDialogOpen,
+    logoutDialogOpen,
+    mergeDialog,
+  };
+
+  const branding = arionStatus.branding ?? FALLBACK_BRANDING;
+  const activeWheel = data.wheels.find((wheel) => wheel.id === data.activeWheelId) ?? data.wheels[0];
 
   const notify = useCallback((text: string) => {
     toastCounter.current += 1;
     setToast({ id: toastCounter.current, text });
+  }, []);
+
+  const showAchievementToast = useCallback((name: string, points: number) => {
+    setAchievementToast({ id: Date.now() + Math.random(), name, points });
   }, []);
 
   const tap = useCallback(() => {
@@ -125,38 +338,553 @@ export function App() {
   }, [language, t]);
 
   useEffect(() => {
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const apply = () => {
+      const resolved =
+        data.settings.theme === "system" ? (media.matches ? "dark" : "light") : data.settings.theme;
+      setResolvedTheme(resolved);
+      document.documentElement.dataset.theme = resolved;
+      document.documentElement.style.colorScheme = resolved;
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute("content", resolved === "dark" ? "#090B14" : "#F7F8FC");
+      if (Capacitor.isNativePlatform()) {
+        void StatusBar.setStyle({
+          style: resolved === "dark" ? StatusBarStyle.Dark : StatusBarStyle.Light,
+        }).catch(() => {});
+        void StatusBar.setBackgroundColor({
+          color: resolved === "dark" ? "#090B14" : "#F7F8FC",
+        }).catch(() => {});
+      }
+    };
+    apply();
+    if (data.settings.theme !== "system") return;
+    media.addEventListener?.("change", apply);
+    return () => media.removeEventListener?.("change", apply);
+  }, [data.settings.theme]);
+
+  useEffect(() => {
     if (!toast) return;
     const timer = window.setTimeout(() => setToast(null), 2600);
     return () => window.clearTimeout(timer);
   }, [toast]);
 
-  const backState = useRef({ overlay, result, spinning, prompt: wheelPrompt, confirm: confirmState });
-  backState.current = { overlay, result, spinning, prompt: wheelPrompt, confirm: confirmState };
+  useEffect(() => {
+    if (!achievementToast) return;
+    const timer = window.setTimeout(() => setAchievementToast(null), 3600);
+    return () => window.clearTimeout(timer);
+  }, [achievementToast]);
+
+  useEffect(() => {
+    return () => {
+      if (refreshTimerRef.current) window.clearTimeout(refreshTimerRef.current);
+    };
+  }, []);
+
+  const refreshArionData = useCallback(
+    async (force = false) => {
+      if (!arion.available()) return;
+      if (!force && !signedInRef.current) return;
+      setArionLoading(true);
+      try {
+        const [achievements, points] = await Promise.all([
+          arion.getAchievements(),
+          arion.getPoints(),
+        ]);
+        setArionAchievements(achievements);
+        setArionPoints(points);
+        const seen = seenServerUnlockedRef.current;
+        if (!seen) {
+          seenServerUnlockedRef.current = new Set(
+            achievements.filter((item) => item.unlocked).map((item) => item.code),
+          );
+        } else {
+          for (const item of achievements) {
+            if (item.unlocked && !seen.has(item.code)) {
+              seen.add(item.code);
+              showAchievementToast(achievementName(tRef.current, item), item.points);
+              trackEvent("achievement_unlocked", {
+                code: item.code,
+                source: "arion",
+                points: item.points,
+              });
+            }
+          }
+        }
+      } catch {
+        // ARION unavailable: keep local experience working.
+      } finally {
+        setArionLoading(false);
+      }
+    },
+    [showAchievementToast],
+  );
+
+  const scheduleArionRefresh = useCallback(() => {
+    if (!signedInRef.current) return;
+    if (refreshTimerRef.current) window.clearTimeout(refreshTimerRef.current);
+    refreshTimerRef.current = window.setTimeout(() => {
+      refreshTimerRef.current = null;
+      void refreshArionData();
+    }, 3200);
+  }, [refreshArionData]);
+
+  const emit = useCallback(
+    (name: string, properties?: AnalyticsProperties) => {
+      trackEvent(name, properties);
+      if (signedInRef.current) scheduleArionRefresh();
+    },
+    [scheduleArionRefresh],
+  );
+
+  const syncNow = useCallback(
+    async (forcePull = false) => {
+      if (!arion.available() || !signedInRef.current || syncInFlightRef.current) return;
+      if (typeof navigator !== "undefined" && !navigator.onLine) return;
+      const current = dataRef.current;
+      if (!forcePull && current.sync.pending.length === 0 && current.sync.lastSyncedAt) return;
+      syncInFlightRef.current = true;
+      setSyncing(true);
+      setSyncError(false);
+      trackEvent("cloud_sync_started");
+      try {
+        const patch = await pushAndPull(current.sync.revision, current.sync.pending, arion.syncCloud);
+        const firstReady = !current.sync.cloudReadyTracked;
+        setData((prev) => {
+          const applied = applySyncPatch(prev, patch);
+          return {
+            ...applied,
+            sync: {
+              ...applied.sync,
+              cloudReadyTracked: firstReady ? true : applied.sync.cloudReadyTracked,
+            },
+          };
+        });
+        if (firstReady) {
+          trackEvent("cloud_sync_completed");
+          arion.flush();
+          scheduleArionRefresh();
+        } else if (patch.sent.length > 0 || patch.items.length > 0) {
+          scheduleArionRefresh();
+        }
+      } catch {
+        setSyncError(true);
+        trackEvent("cloud_sync_failed");
+      } finally {
+        syncInFlightRef.current = false;
+        setSyncing(false);
+      }
+    },
+    [scheduleArionRefresh],
+  );
+
+  const prepareAccountLink = useCallback(
+    async (user: ArionUser) => {
+      if (!arion.available() || accountLinkInFlightRef.current) return;
+      accountLinkInFlightRef.current = true;
+      const accountKey = user.userId ?? user.subject;
+      try {
+        const raw = await arion.syncCloud(JSON.stringify({ since: 0, changes: [] }));
+        const response = parseSyncResponse(raw, 0);
+        const local = dataRef.current;
+        if (cloudHasContent(response.items)) {
+          if (localHasContent(local)) {
+            setMergeDialog({
+              open: true,
+              busy: false,
+              user,
+              cloudItems: response.items,
+              revision: response.revision,
+            });
+          } else {
+            setData((prev) => {
+              const replaced = replaceWithCloud(prev, response.items, response.revision);
+              return {
+                ...replaced,
+                sync: {
+                  ...replaced.sync,
+                  pending: [],
+                  accountUserId: accountKey,
+                  cloudReadyTracked: true,
+                },
+              };
+            });
+            trackEvent("cloud_sync_completed");
+            arion.flush();
+            scheduleArionRefresh();
+            notify(tRef.current("sync.mergeDone"));
+          }
+        } else {
+          const changes = collectLocalChanges(local);
+          const patch =
+            changes.length > 0
+              ? await pushAndPull(0, changes, arion.syncCloud)
+              : { sent: [], items: [], revision: response.revision, conflicts: [] };
+          setData((prev) => {
+            const applied = applySyncPatch(prev, patch);
+            return {
+              ...applied,
+              sync: {
+                ...applied.sync,
+                pending: [],
+                accountUserId: accountKey,
+                cloudReadyTracked: true,
+                revision: Math.max(applied.sync.revision, response.revision),
+              },
+            };
+          });
+          trackEvent("cloud_sync_completed");
+          arion.flush();
+          scheduleArionRefresh();
+          notify(tRef.current("sync.cloudEmpty"));
+        }
+      } catch {
+        setSyncError(true);
+      } finally {
+        accountLinkInFlightRef.current = false;
+      }
+    },
+    [notify, scheduleArionRefresh],
+  );
+
+  const handleMergeLocal = async () => {
+    const dialog = mergeDialog;
+    if (!dialog || dialog.busy) return;
+    setMergeDialog({ ...dialog, busy: true });
+    const accountKey = dialog.user.userId ?? dialog.user.subject;
+    try {
+      const changes = collectLocalChanges(dataRef.current);
+      const patch = await pushAndPull(0, changes, arion.syncCloud);
+      setData((prev) => {
+        const applied = applySyncPatch(prev, { ...patch, sent: prev.sync.pending });
+        return {
+          ...applied,
+          sync: {
+            ...applied.sync,
+            pending: [],
+            accountUserId: accountKey,
+            cloudReadyTracked: true,
+            revision: Math.max(applied.sync.revision, dialog.revision),
+          },
+        };
+      });
+      setMergeDialog(null);
+      trackEvent("cloud_sync_completed");
+      arion.flush();
+      scheduleArionRefresh();
+      notify(t("sync.mergeDone"));
+    } catch {
+      setMergeDialog({ ...dialog, busy: false });
+      setSyncError(true);
+      notify(t("common.error"));
+    }
+  };
+
+  const handleUseCloud = () => {
+    const dialog = mergeDialog;
+    if (!dialog || dialog.busy) return;
+    const accountKey = dialog.user.userId ?? dialog.user.subject;
+    setData((prev) => {
+      const replaced = replaceWithCloud(prev, dialog.cloudItems, dialog.revision);
+      return {
+        ...replaced,
+        sync: {
+          ...replaced.sync,
+          pending: [],
+          accountUserId: accountKey,
+          cloudReadyTracked: true,
+        },
+      };
+    });
+    setMergeDialog(null);
+    trackEvent("cloud_sync_completed");
+    arion.flush();
+    scheduleArionRefresh();
+    notify(t("sync.mergeDone"));
+  };
+
+  const handleArionLogin = async () => {
+    if (loggingIn) return;
+    if (!arion.available()) {
+      notify(t("common.arionOnlyAndroid"));
+      return;
+    }
+    setLoggingIn(true);
+    trackEvent("arion_login_started");
+    try {
+      const user = await arion.login();
+      trackEvent("arion_login_completed");
+      const status = await arion.getStatus();
+      const nextStatus: ArionStatus = { ...status, signedIn: true, user };
+      statusRef.current = nextStatus;
+      setArionStatus(nextStatus);
+      seenServerUnlockedRef.current = null;
+      if (!dataRef.current.onboarding.completed) {
+        setData((prev) => ({
+          ...prev,
+          onboarding: { completed: true, profileSkipped: true, completedAt: Date.now() },
+        }));
+        trackEvent("onboarding_completed");
+      }
+      await prepareAccountLink(user);
+      void refreshArionData(true);
+    } catch (err) {
+      const message = err instanceof Error ? err.message.toLowerCase() : "";
+      notify(
+        message.includes("cancel") || message.includes("denied")
+          ? t("common.arionLoginCancelled")
+          : t("common.arionLoginFailed"),
+      );
+    } finally {
+      setLoggingIn(false);
+    }
+  };
+
+  const handleLogoutChoice = async (clearLocal: boolean) => {
+    setLogoutDialogOpen(false);
+    trackEvent("arion_logout");
+    try {
+      await arion.logout();
+    } catch {
+      // Credentials are cleared locally by the SDK regardless.
+    }
+    const status = await arion.getStatus();
+    statusRef.current = status;
+    setArionStatus(status);
+    setArionAchievements(null);
+    setArionPoints(null);
+    setMergeDialog(null);
+    seenServerUnlockedRef.current = null;
+    initialSyncDoneRef.current = false;
+    accountLinkInFlightRef.current = false;
+    if (clearLocal) {
+      const fresh = createInitialData(dataRef.current.settings.language);
+      fresh.installationId = dataRef.current.installationId;
+      fresh.settings = { ...fresh.settings, theme: dataRef.current.settings.theme };
+      fresh.onboarding = { completed: true, completedAt: Date.now() };
+      fresh.appFirstOpenTracked = true;
+      setData(fresh);
+    } else {
+      setData((prev) => ({
+        ...prev,
+        sync: {
+          ...prev.sync,
+          pending: [],
+          accountUserId: null,
+          revision: 0,
+          lastSyncedAt: undefined,
+          cloudReadyTracked: false,
+        },
+      }));
+    }
+    notify(t("profile.loggedOut"));
+  };
+
+  useEffect(() => {
+    let disposed = false;
+    let appHandle: { remove(): Promise<void> } | undefined;
+    void (async () => {
+      const status = await arion.getStatus();
+      if (disposed) return;
+      statusRef.current = status;
+      setArionStatus(status);
+      if (status.signedIn) void refreshArionData(true);
+    })();
+    const refreshAdsFlag = async () => {
+      await arion.refreshConfig();
+      const enabled = await arion.getConfigBool("tapsell_ads_enabled", false);
+      if (!disposed) setAdsEnabled(enabled);
+    };
+    void refreshAdsFlag();
+    if (Capacitor.isNativePlatform()) {
+      CapacitorApp.addListener("appStateChange", ({ isActive }) => {
+        if (isActive) void refreshAdsFlag();
+      })
+        .then((listener) => {
+          if (disposed) void listener.remove();
+          else appHandle = listener;
+        })
+        .catch(() => {});
+    }
+    const off = arion.onAuthChanged(() => {
+      void (async () => {
+        const status = await arion.getStatus();
+        if (disposed) return;
+        statusRef.current = status;
+        setArionStatus(status);
+        if (status.signedIn) void refreshArionData(true);
+      })();
+    });
+    return () => {
+      disposed = true;
+      off();
+      if (appHandle) void appHandle.remove();
+    };
+  }, [refreshArionData]);
+
+  useEffect(() => {
+    if (bootRef.current) return;
+    bootRef.current = true;
+    const current = dataRef.current;
+    const today = localDayKey();
+    const firstOpen = !current.appFirstOpenTracked;
+    const onboardingStart = !current.onboarding.completed;
+    const newDay = !current.stats.distinctDays.includes(today);
+    if (firstOpen) trackEvent("app_first_open");
+    if (onboardingStart) trackEvent("onboarding_started");
+    if (newDay) trackEvent("daily_active", { distinct_days: current.stats.distinctDays.length + 1 });
+    if (firstOpen || newDay) {
+      setData((prev) => {
+        const distinctDays = prev.stats.distinctDays.includes(today)
+          ? prev.stats.distinctDays
+          : [...prev.stats.distinctDays, today].sort();
+        return {
+          ...prev,
+          appFirstOpenTracked: true,
+          lastActiveDay: today,
+          stats: { ...prev.stats, distinctDays },
+        };
+      });
+    }
+  }, []);
+
+  useEffect(() => {
+    const local = computeLocalAchievements(data.stats);
+    const previous = localAchRef.current;
+    if (previous) {
+      for (const item of local) {
+        const before = previous.get(item.code);
+        if (!before || before.progressCurrent !== item.progressCurrent) {
+          trackEvent("achievement_progress_updated", {
+            code: item.code,
+            progress: item.progressCurrent,
+            target: item.progressTarget,
+          });
+        }
+        if (item.unlocked && (!before || !before.unlocked) && !signedInRef.current) {
+          const name = achievementName(tRef.current, { code: item.code, name: item.code });
+          showAchievementToast(name, 0);
+          trackEvent("achievement_unlocked", { code: item.code, source: "local" });
+        }
+      }
+    }
+    localAchRef.current = new Map(local.map((item) => [item.code, item]));
+  }, [data.stats, showAchievementToast]);
+
+  useEffect(() => {
+    const onOnline = () => {
+      setOnline(true);
+      if (signedInRef.current) {
+        const status = statusRef.current;
+        if (status.user) {
+          const key = status.user.userId ?? status.user.subject;
+          if (dataRef.current.sync.accountUserId === key) void syncNow(true);
+          else void prepareAccountLink(status.user);
+        }
+      }
+    };
+    const onOffline = () => setOnline(false);
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
+    return () => {
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
+    };
+  }, [prepareAccountLink, syncNow]);
+
+  useEffect(() => {
+    if (!signedIn || !arionStatus.user || !online) return;
+    const accountKey = arionStatus.user.userId ?? arionStatus.user.subject;
+    if (data.sync.accountUserId === accountKey) {
+      if (!initialSyncDoneRef.current) {
+        initialSyncDoneRef.current = true;
+        if (data.sync.pending.length > 0 || !data.sync.lastSyncedAt) void syncNow(true);
+      }
+      return;
+    }
+    if (mergeDialog?.open) return;
+    if (accountLinkInFlightRef.current) return;
+    if (data.sync.accountUserId && data.sync.accountUserId !== accountKey) {
+      setData((prev) => ({
+        ...prev,
+        sync: {
+          ...prev.sync,
+          pending: [],
+          accountUserId: null,
+          revision: 0,
+          lastSyncedAt: undefined,
+          cloudReadyTracked: false,
+        },
+      }));
+      return;
+    }
+    void prepareAccountLink(arionStatus.user);
+  }, [
+    signedIn,
+    arionStatus.user,
+    online,
+    data.sync.accountUserId,
+    data.sync.pending.length,
+    data.sync.lastSyncedAt,
+    mergeDialog?.open,
+    prepareAccountLink,
+    syncNow,
+  ]);
+
+  useEffect(() => {
+    if (!signedIn || !online) return;
+    if (data.sync.pending.length === 0) return;
+    const user = arionStatus.user;
+    const accountKey = user ? user.userId ?? user.subject : null;
+    if (!accountKey || data.sync.accountUserId !== accountKey) return;
+    const timer = window.setTimeout(() => void syncNow(), 1600);
+    return () => window.clearTimeout(timer);
+  }, [signedIn, online, data.sync.pending.length, data.sync.accountUserId, arionStatus.user, syncNow]);
 
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
     let handle: { remove(): Promise<void> } | undefined;
     CapacitorApp.addListener("backButton", () => {
-      const current = backState.current;
-      if (current.spinning) return;
-      if (current.prompt) {
+      const state = backStateRef.current;
+      if (state.spinning) return;
+      if (state.wheelPrompt) {
         setWheelPrompt(null);
         return;
       }
-      if (current.confirm) {
+      if (state.confirmState) {
         setConfirmState(null);
         return;
       }
-      if (current.overlay === "privacy" || current.overlay === "terms") {
+      if (state.profileDialogOpen) {
+        setProfileDialogOpen(false);
+        return;
+      }
+      if (state.logoutDialogOpen) {
+        setLogoutDialogOpen(false);
+        return;
+      }
+      if (state.mergeDialog?.open) return;
+      if (state.overlay === "privacy" || state.overlay === "terms") {
         setOverlay("settings");
         return;
       }
-      if (current.overlay) {
+      if (state.overlay) {
         setOverlay(null);
         return;
       }
-      if (current.result) {
+      if (state.arionSheet) {
+        setArionSheet(null);
+        return;
+      }
+      if (state.result) {
         setResult(null);
+        return;
+      }
+      if (state.activeTool) {
+        setActiveTool(null);
+        return;
+      }
+      if (state.tab !== "home") {
+        setTab("home");
         return;
       }
       void CapacitorApp.minimizeApp().catch(() => {});
@@ -170,75 +898,419 @@ export function App() {
     };
   }, []);
 
-  const updateItems = useCallback(
-    (items: WheelItem[]) => {
-      if (!activeWheel) return;
-      setData((previous) => ({
-        ...previous,
-        wheels: previous.wheels.map((wheel) =>
-          wheel.id === activeWheel.id ? { ...wheel, items, updatedAt: Date.now() } : wheel,
-        ),
-      }));
-    },
-    [activeWheel],
-  );
+  const completeOnboarding = (profile: LocalProfile | null, skippedProfile: boolean) => {
+    trackEvent("onboarding_completed");
+    if (skippedProfile) trackEvent("onboarding_skipped");
+    if (profile) trackEvent("quick_profile_created");
+    setData((prev) => ({
+      ...prev,
+      onboarding: { completed: true, profileSkipped: skippedProfile, completedAt: Date.now() },
+      profile: profile ?? prev.profile,
+    }));
+  };
+
+  const openTool = (tool: ToolId) => {
+    tap();
+    setActiveTool(tool);
+    trackEvent("screen_view", { screen: `tool_${tool}` });
+    if (tool === "wheel") emit("wheel_opened");
+    if (tool === "dice") emit("dice_opened");
+  };
+
+  const closeTool = () => {
+    setActiveTool(null);
+    setResult(null);
+  };
+
+  const changeTheme = (theme: ThemeMode) => {
+    tap();
+    setData((prev) => {
+      const settings = { ...prev.settings, theme };
+      let next: AppData = { ...prev, settings };
+      if (signedInRef.current) {
+        next = queueChange(next, {
+          collection: "settings",
+          itemId: "app",
+          data: settings,
+          deleted: false,
+          updatedAt: Date.now(),
+        });
+      }
+      return next;
+    });
+  };
+
+  const changeLanguage = (nextLanguage: Language) => {
+    if (nextLanguage === language) return;
+    tap();
+    setData((prev) => {
+      const settings = { ...prev.settings, language: nextLanguage };
+      let next: AppData = { ...prev, settings };
+      if (signedInRef.current) {
+        next = queueChange(next, {
+          collection: "settings",
+          itemId: "app",
+          data: settings,
+          deleted: false,
+          updatedAt: Date.now(),
+        });
+      }
+      return next;
+    });
+  };
+
+  const resetOnboarding = () => {
+    setOverlay(null);
+    setTab("home");
+    setData((prev) => ({ ...prev, onboarding: { completed: false } }));
+    notify(t("settings.resetOnboardingDone"));
+  };
+
+  const updateItems = (items: WheelModel["items"]) => {
+    const current = dataRef.current;
+    const wheel = current.wheels.find((item) => item.id === current.activeWheelId) ?? current.wheels[0];
+    if (!wheel) return;
+    const oldItems = wheel.items;
+    const appearanceChanged = items.some((item) => {
+      const old = oldItems.find((candidate) => candidate.id === item.id);
+      return old !== undefined && old.color !== item.color;
+    });
+    const changed =
+      items.length !== oldItems.length ||
+      items.some((item) => {
+        const old = oldItems.find((candidate) => candidate.id === item.id);
+        return !old || old.name !== item.name || old.weight !== item.weight || old.color !== item.color;
+      });
+    const now = Date.now();
+    const updatedWheel: WheelModel = { ...wheel, items, updatedAt: now };
+    setData((prev) => {
+      let next: AppData = {
+        ...prev,
+        wheels: prev.wheels.map((candidate) => (candidate.id === wheel.id ? updatedWheel : candidate)),
+        stats: {
+          ...prev.stats,
+          appearanceChanges: prev.stats.appearanceChanges + (appearanceChanged ? 1 : 0),
+          bigWheelReached: prev.stats.bigWheelReached || items.length >= 10,
+        },
+      };
+      if (signedInRef.current) {
+        next = queueChange(next, {
+          collection: "wheels",
+          itemId: updatedWheel.id,
+          data: updatedWheel,
+          deleted: false,
+          updatedAt: now,
+        });
+      }
+      return next;
+    });
+    if (changed) {
+      emit("wheel_edited", {
+        wheel_id: wheel.id,
+        change_type: "options",
+        option_count: items.length,
+      });
+      emit("wheel_saved", { wheel_id: wheel.id, option_count: items.length });
+    }
+    if (appearanceChanged) {
+      emit("wheel_edited", { wheel_id: wheel.id, change_type: "appearance" });
+    }
+  };
+
+  const addCreatedWheel = (wheel: WheelModel, template: WheelTemplate) => {
+    const now = wheel.updatedAt;
+    setData((prev) => {
+      let next: AppData = {
+        ...prev,
+        wheels: [...prev.wheels, wheel],
+        activeWheelId: wheel.id,
+        stats: {
+          ...prev.stats,
+          wheelCreations: prev.stats.wheelCreations + 1,
+          wheelTemplatesUsed: prev.stats.wheelTemplatesUsed.includes(template)
+            ? prev.stats.wheelTemplatesUsed
+            : [...prev.stats.wheelTemplatesUsed, template],
+        },
+      };
+      if (signedInRef.current) {
+        next = queueChange(next, {
+          collection: "wheels",
+          itemId: wheel.id,
+          data: { ...wheel, updatedAt: now },
+          deleted: false,
+          updatedAt: now,
+        });
+      }
+      return next;
+    });
+    const templateCount = distinctTemplateCount(dataRef.current, template);
+    emit("wheel_created", {
+      wheel_id: wheel.id,
+      wheel_type: template,
+      template,
+      option_count: wheel.items.length,
+    });
+    emit("wheel_template_used", { template, distinct_templates: templateCount });
+  };
+
+  const submitWheelPrompt = (value: string) => {
+    if (!wheelPrompt) return;
+    const name = value.trim();
+    if (!name) {
+      notify(t("wheels.nameRequired"));
+      return;
+    }
+    tap();
+    if (wheelPrompt.mode === "create") {
+      const template = dataRef.current.toolState.wheelTemplate ?? "default";
+      const wheel = createBlankWheel(uniqueWheelName(name, dataRef.current.wheels), language, template);
+      addCreatedWheel(wheel, template);
+      setOverlay(null);
+      wheelRef.current?.reset();
+      notify(t("wheels.created"));
+    } else {
+      const now = Date.now();
+      const target = dataRef.current.wheels.find((wheel) => wheel.id === wheelPrompt.wheelId);
+      if (target) {
+        const updated = { ...target, name, updatedAt: now };
+        setData((prev) => {
+          let next: AppData = {
+            ...prev,
+            wheels: prev.wheels.map((wheel) => (wheel.id === updated.id ? updated : wheel)),
+          };
+          if (signedInRef.current) {
+            next = queueChange(next, {
+              collection: "wheels",
+              itemId: updated.id,
+              data: updated,
+              deleted: false,
+              updatedAt: now,
+            });
+          }
+          return next;
+        });
+        emit("wheel_saved", { wheel_id: updated.id, option_count: updated.items.length });
+      }
+      notify(t("wheels.renamed"));
+    }
+    setWheelPrompt(null);
+  };
+
+  const duplicateWheel = (wheel: WheelModel) => {
+    tap();
+    const now = Date.now();
+    const copy: WheelModel = {
+      id: createId("wheel"),
+      name: uniqueWheelName(`${wheel.name} ${t("wheels.copySuffix")}`, dataRef.current.wheels),
+      items: wheel.items.map((item) => ({ ...item, id: createId("item") })),
+      createdAt: now,
+      updatedAt: now,
+      template: wheel.template ?? "default",
+    };
+    addCreatedWheel(copy, copy.template ?? "default");
+    notify(t("wheels.duplicated"));
+  };
+
+  const requestDeleteWheel = (wheel: WheelModel) => {
+    if (dataRef.current.wheels.length <= 1) {
+      notify(t("wheels.deleteLast"));
+      return;
+    }
+    setConfirmState({
+      title: t("wheels.deleteTitle"),
+      message: t("wheels.deleteMessage", { name: wheel.name }),
+      confirmLabel: t("common.delete"),
+      destructive: true,
+      onConfirm: () => {
+        tap();
+        const now = Date.now();
+        setData((prev) => {
+          const wheels = prev.wheels.filter((candidate) => candidate.id !== wheel.id);
+          const activeWheelId =
+            prev.activeWheelId === wheel.id ? wheels[0]?.id ?? "" : prev.activeWheelId;
+          let next: AppData = { ...prev, wheels, activeWheelId };
+          if (signedInRef.current) {
+            next = queueChange(next, {
+              collection: "wheels",
+              itemId: wheel.id,
+              data: null,
+              deleted: true,
+              updatedAt: now,
+            });
+          }
+          return next;
+        });
+        if (activeWheel?.id === wheel.id) wheelRef.current?.reset();
+        emit("wheel_deleted", { wheel_id: wheel.id });
+        notify(t("wheels.deleted"));
+      },
+    });
+  };
+
+  const addPreset = (preset: PresetDefinition) => {
+    tap();
+    const base = wheelFromPreset(preset, language);
+    const wheel = { ...base, name: uniqueWheelName(base.name, dataRef.current.wheels), template: "default" as const };
+    addCreatedWheel(wheel, "default");
+    setOverlay(null);
+    wheelRef.current?.reset();
+    notify(t("wheels.created"));
+  };
+
+  const selectWheel = (wheel: WheelModel) => {
+    if (spinningRef.current) return;
+    tap();
+    setOverlay(null);
+    setData((prev) => ({ ...prev, activeWheelId: wheel.id }));
+    wheelRef.current?.reset();
+    notify(t("wheels.switched"));
+  };
+
+  const applyTemplate = (template: WheelTemplate) => {
+    if (spinningRef.current) return;
+    const current = dataRef.current;
+    const wheel = current.wheels.find((item) => item.id === current.activeWheelId) ?? current.wheels[0];
+    if (!wheel) return;
+    tap();
+    const colors = templateColors(template);
+    const now = Date.now();
+    const updated: WheelModel = {
+      ...wheel,
+      template,
+      items: wheel.items.map((item, index) => ({
+        ...item,
+        color: colors[index % colors.length],
+      })),
+      updatedAt: now,
+    };
+    const templateCount = distinctTemplateCount(current, template);
+    setData((prev) => {
+      let next: AppData = {
+        ...prev,
+        wheels: prev.wheels.map((candidate) => (candidate.id === updated.id ? updated : candidate)),
+        stats: {
+          ...prev.stats,
+          appearanceChanges: prev.stats.appearanceChanges + 1,
+          wheelTemplatesUsed: prev.stats.wheelTemplatesUsed.includes(template)
+            ? prev.stats.wheelTemplatesUsed
+            : [...prev.stats.wheelTemplatesUsed, template],
+        },
+      };
+      if (signedInRef.current) {
+        next = queueChange(next, {
+          collection: "wheels",
+          itemId: updated.id,
+          data: updated,
+          deleted: false,
+          updatedAt: now,
+        });
+      }
+      return next;
+    });
+    emit("wheel_edited", { wheel_id: wheel.id, change_type: "appearance" });
+    emit("wheel_template_used", { template, distinct_templates: templateCount });
+    emit("wheel_saved", { wheel_id: wheel.id, option_count: updated.items.length });
+    notify(t("wheel.themeApplied"));
+  };
 
   const performSpin = useCallback(async () => {
-    if (spinning || !activeWheel) return;
-    if (activeWheel.items.length === 0) {
+    if (spinningRef.current) return;
+    const currentData = dataRef.current;
+    const wheel =
+      currentData.wheels.find((item) => item.id === currentData.activeWheelId) ?? currentData.wheels[0];
+    if (!wheel) return;
+    if (wheel.items.length === 0) {
       setOverlay("items");
       return;
     }
-    const validation = validateWheel(activeWheel.items);
+    const validation = validateWheel(wheel.items);
     if (!validation.ok) {
-      notify(validationMessage(t, validation.issue));
+      notify(validationMessage(tRef.current, validation.issue));
       return;
     }
-
+    spinningRef.current = true;
     setResult(null);
     setSpinning(true);
     tap();
-
+    const startedAt = Date.now();
+    const wheelType = wheel.template ?? "default";
+    emit("wheel_spin_started", {
+      wheel_id: wheel.id,
+      wheel_type: wheelType,
+      option_count: wheel.items.length,
+    });
     try {
       const prefersReduced =
         typeof window !== "undefined" &&
         typeof window.matchMedia === "function" &&
         window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      const plan = buildSpinPlan(activeWheel.items, wheelRef.current?.rotation() ?? 0, {
+      const plan = buildSpinPlan(wheel.items, wheelRef.current?.rotation() ?? 0, {
         reducedMotion: prefersReduced,
       });
       await wheelRef.current?.spin(plan);
       await delay(430);
 
-      const winner = activeWheel.items[plan.index];
+      const winner = wheel.items[plan.index];
       const timestamp = Date.now();
       const nextResult: Result = {
-        wheelName: activeWheel.name,
+        wheelName: wheel.name,
         item: winner,
         probability: itemProbability(winner.weight, validation.totalWeight),
         timestamp,
       };
-      const entry: HistoryEntry = {
-        id: createId("history"),
-        wheelId: activeWheel.id,
-        wheelName: activeWheel.name,
-        itemName: winner.name,
-        color: winner.color,
-        timestamp,
-      };
-
+      const spinNumber = dataRef.current.stats.wheelSpins + 1;
+      setData((prev) => {
+        let next = addHistoryEntry(
+          prev,
+          {
+            tool: "wheel",
+            title: winner.name,
+            subtitle: wheel.name,
+            color: winner.color,
+            meta: { wheelId: wheel.id, probability: Math.round(nextResult.probability * 10) / 10 },
+          },
+          timestamp,
+          signedInRef.current,
+        );
+        next = withToolUsed(next, "wheel");
+        return { ...next, stats: { ...next.stats, wheelSpins: spinNumber } };
+      });
       setResult(nextResult);
-      setData((previous) => ({
-        ...previous,
-        history: [entry, ...previous.history].slice(0, HISTORY_LIMIT),
-      }));
       celebrate();
+      emit("wheel_spin_completed", {
+        wheel_id: wheel.id,
+        wheel_type: wheelType,
+        option_count: wheel.items.length,
+        spin_number: spinNumber,
+        duration_ms: Date.now() - startedAt,
+      });
+      const optionDetails = wheel.items.map((item) => ({
+        name: item.name.slice(0, 120),
+        weight: Math.round(item.weight * 1000) / 1000,
+        probability: Math.round(itemProbability(item.weight, validation.totalWeight) * 100) / 100,
+      }));
+      const weighted = new Set(wheel.items.map((item) => item.weight)).size > 1;
+      arion.record("wheel_spin", {
+        wheel_id: wheel.id.slice(0, 80),
+        wheel_name: wheel.name.slice(0, 120),
+        wheel_type: wheelType.slice(0, 40),
+        winner: winner.name.slice(0, 120),
+        winner_weight: Math.round(winner.weight * 1000) / 1000,
+        probability: Math.round(nextResult.probability * 100) / 100,
+        weighted,
+        option_count: wheel.items.length,
+        spin_number: spinNumber,
+        duration_ms: Math.max(0, Date.now() - startedAt),
+        total_weight: Math.round(validation.totalWeight * 1000) / 1000,
+        options: optionDetails,
+      });
     } catch {
-      notify(t("common.error"));
+      notify(tRef.current("common.error"));
     } finally {
+      spinningRef.current = false;
       setSpinning(false);
     }
-  }, [activeWheel, celebrate, notify, spinning, t, tap]);
+  }, [celebrate, emit, notify, tap]);
 
   const handleSpinAgain = useCallback(() => {
     setResult(null);
@@ -247,142 +1319,416 @@ export function App() {
     }, 240);
   }, [performSpin]);
 
-  const selectWheel = useCallback(
-    (wheel: WheelModel) => {
-      if (spinning) return;
-      tap();
-      setOverlay(null);
-      setData((previous) => ({ ...previous, activeWheelId: wheel.id }));
-      wheelRef.current?.reset();
-      notify(t("wheels.switched"));
-    },
-    [notify, spinning, t, tap],
-  );
-
-  const submitWheelPrompt = useCallback(
-    (value: string) => {
-      if (!wheelPrompt) return;
-      const name = value.trim();
-      if (!name) {
-        notify(t("wheels.nameRequired"));
-        return;
-      }
-      tap();
-      if (wheelPrompt.mode === "create") {
-        const wheel = createBlankWheel(uniqueWheelName(name, data.wheels), language);
-        setData((previous) => ({
-          ...previous,
-          wheels: [...previous.wheels, wheel],
-          activeWheelId: wheel.id,
-        }));
-        setOverlay(null);
-        wheelRef.current?.reset();
-        notify(t("wheels.created"));
-      } else {
-        setData((previous) => ({
-          ...previous,
-          wheels: previous.wheels.map((wheel) =>
-            wheel.id === wheelPrompt.wheelId
-              ? { ...wheel, name, updatedAt: Date.now() }
-              : wheel,
-          ),
-        }));
-        notify(t("wheels.renamed"));
-      }
-      setWheelPrompt(null);
-    },
-    [data.wheels, language, notify, t, tap, wheelPrompt],
-  );
-
-  const duplicateWheel = useCallback(
-    (wheel: WheelModel) => {
-      tap();
-      const now = Date.now();
-      const copy: WheelModel = {
-        id: createId("wheel"),
-        name: uniqueWheelName(`${wheel.name} ${t("wheels.copySuffix")}`, data.wheels),
-        items: wheel.items.map((item) => ({ ...item, id: createId("item") })),
-        createdAt: now,
-        updatedAt: now,
-      };
-      setData((previous) => ({ ...previous, wheels: [...previous.wheels, copy] }));
-      notify(t("wheels.duplicated"));
-    },
-    [data.wheels, notify, t, tap],
-  );
-
-  const requestDeleteWheel = useCallback(
-    (wheel: WheelModel) => {
-      if (data.wheels.length <= 1) {
-        notify(t("wheels.deleteLast"));
-        return;
-      }
-      setConfirmState({
-        title: t("wheels.deleteTitle"),
-        message: t("wheels.deleteMessage", { name: wheel.name }),
-        confirmLabel: t("common.delete"),
-        destructive: true,
-        onConfirm: () => {
-          tap();
-          setData((previous) => {
-            const wheels = previous.wheels.filter((candidate) => candidate.id !== wheel.id);
-            const activeWheelId =
-              previous.activeWheelId === wheel.id ? wheels[0].id : previous.activeWheelId;
-            return { ...previous, wheels, activeWheelId };
-          });
-          if (activeWheel?.id === wheel.id) wheelRef.current?.reset();
-          notify(t("wheels.deleted"));
-        },
+  const shareCurrentResult = async (target?: Result) => {
+    const res = target ?? result;
+    if (!res) return;
+    const text =
+      language === "fa"
+        ? `🎡 نتیجه Lucky Wheel: ${res.item.name} (${formatPercent(res.probability, "fa")}) از چرخونه «${res.wheelName}»`
+        : `🎡 Lucky Wheel result: ${res.item.name} (${formatPercent(res.probability, "en")}) from "${res.wheelName}"`;
+    const shared = await arion.share(text, t("common.shareResultTitle"));
+    if (shared) {
+      notify(t("wheel.shared"));
+      emit("wheel_result_shared", {
+        wheel_id: activeWheel?.id,
+        wheel_type: activeWheel?.template ?? "default",
+        option_count: activeWheel?.items.length ?? 0,
       });
-    },
-    [activeWheel, data.wheels.length, notify, t, tap],
-  );
+    } else {
+      notify(t("common.error"));
+    }
+  };
 
-  const addPreset = useCallback(
-    (preset: PresetDefinition) => {
-      tap();
-      const base = wheelFromPreset(preset, language);
-      setData((previous) => {
-        const wheel = { ...base, name: uniqueWheelName(base.name, previous.wheels) };
-        return {
-          ...previous,
-          wheels: [...previous.wheels, wheel],
-          activeWheelId: wheel.id,
-        };
-      });
-      setOverlay(null);
-      wheelRef.current?.reset();
-      notify(t("wheels.created"));
-    },
-    [language, notify, t, tap],
-  );
-
-  const requestClearHistory = useCallback(() => {
-    if (data.history.length === 0) return;
+  const requestClearHistory = () => {
+    const count = dataRef.current.history.length;
+    if (count === 0) return;
     setConfirmState({
       title: t("history.clearTitle"),
-      message: t("history.clearMessage", { count: data.history.length }),
+      message: t("history.clearMessage", { count }),
       confirmLabel: t("common.delete"),
       destructive: true,
       onConfirm: () => {
         tap();
-        setData((previous) => ({ ...previous, history: [] }));
+        const entries = dataRef.current.history;
+        const now = Date.now();
+        setData((prev) => {
+          let next: AppData = { ...prev, history: [] };
+          if (signedInRef.current) {
+            const changes: PendingChange[] = entries.map((entry) => ({
+              collection: "history",
+              itemId: entry.id,
+              data: null,
+              deleted: true,
+              updatedAt: now,
+            }));
+            next = queueChanges(next, changes);
+          }
+          return next;
+        });
         notify(t("history.cleared"));
       },
     });
-  }, [data.history.length, notify, t, tap]);
+  };
 
-  const changeLanguage = useCallback(
-    (next: Language) => {
-      if (next === language) return;
-      tap();
-      setData((previous) => ({
-        ...previous,
-        settings: { ...previous.settings, language: next },
-      }));
-    },
-    [language, tap],
-  );
+  const emitToolUsed = (tool: ToolId, countBefore: number) => {
+    emit("tool_used", { tool, distinct_tools_count: countBefore });
+  };
+
+  const handleDiceConfig = (sides: DieType, count: number) => {
+    setData((prev) => ({ ...prev, toolState: { ...prev.toolState, diceType: sides, diceCount: count } }));
+  };
+
+  const handleDiceRolled = (sides: DieType, count: number, results: number[]) => {
+    const current = dataRef.current;
+    const total = results.reduce((sum, value) => sum + value, 0);
+    const toolCount = distinctToolCount(current, "dice");
+    const diceTypeCount = distinctDiceCount(current, sides);
+    const timestamp = Date.now();
+    setData((prev) => {
+      let next = addHistoryEntry(
+        prev,
+        {
+          tool: "dice",
+          title: count > 1 ? `${results.join(" + ")} = ${total}` : String(total),
+          subtitle: `${count}×D${sides}`,
+          color: "#00BFEA",
+          meta: { dice_type: `D${sides}`, dice_count: count, total },
+        },
+        timestamp,
+        signedInRef.current,
+      );
+      next = withToolUsed(next, "dice");
+      return {
+        ...next,
+        stats: {
+          ...next.stats,
+          diceRolls: next.stats.diceRolls + count,
+          diceTypesUsed: next.stats.diceTypesUsed.includes(sides)
+            ? next.stats.diceTypesUsed
+            : [...next.stats.diceTypesUsed, sides],
+        },
+      };
+    });
+    emit("dice_rolled", {
+      dice_type: `D${sides}`,
+      dice_count: count,
+      total,
+      dice_types_used: diceTypeCount,
+    });
+    if (count > 1) emit("dice_batch_rolled", { dice_type: `D${sides}`, dice_count: count, total });
+    emitToolUsed("dice", toolCount);
+  };
+
+  const handleCoinFlipped = (side: CoinSide) => {
+    const current = dataRef.current;
+    const toolCount = distinctToolCount(current, "coin");
+    const timestamp = Date.now();
+    const title = side === "heads" ? t("coin.heads") : t("coin.tails");
+    setData((prev) => {
+      let next = addHistoryEntry(
+        prev,
+        {
+          tool: "coin",
+          title,
+          subtitle: t("tools.coin.name"),
+          color: side === "heads" ? "#F59E0B" : "#94A3B8",
+          meta: { result: side },
+        },
+        timestamp,
+        signedInRef.current,
+      );
+      next = withToolUsed(next, "coin");
+      return { ...next, stats: { ...next.stats, coinFlips: next.stats.coinFlips + 1 } };
+    });
+    emit("coin_flipped", { result: side });
+    emitToolUsed("coin", toolCount);
+  };
+
+  const handleNumberConfig = (next: { min: string; max: string; count: string; unique: boolean }) => {
+    setData((prev) => ({
+      ...prev,
+      toolState: {
+        ...prev.toolState,
+        rnMin: next.min,
+        rnMax: next.max,
+        rnCount: next.count,
+        rnUnique: next.unique,
+      },
+    }));
+  };
+
+  const handleNumberGenerated = (
+    numbers: number[],
+    meta: { min: number; max: number; count: number; unique: boolean },
+  ) => {
+    const current = dataRef.current;
+    const toolCount = distinctToolCount(current, "number");
+    const totalResults = current.stats.randomNumberTotal + numbers.length;
+    const timestamp = Date.now();
+    setData((prev) => {
+      let next = addHistoryEntry(
+        prev,
+        {
+          tool: "number",
+          title: numbers.slice(0, 6).join(", ") + (numbers.length > 6 ? "…" : ""),
+          subtitle: `${meta.min}–${meta.max}`,
+          color: "#34D399",
+          meta: { min_value: meta.min, max_value: meta.max, result_count: meta.count },
+        },
+        timestamp,
+        signedInRef.current,
+      );
+      next = withToolUsed(next, "number");
+      return {
+        ...next,
+        stats: {
+          ...next.stats,
+          randomNumberTotal: totalResults,
+          numberRuns: next.stats.numberRuns + 1,
+        },
+      };
+    });
+    emit("random_number_generated", {
+      min_value: meta.min,
+      max_value: meta.max,
+      result_count: meta.count,
+      total_results: totalResults,
+    });
+    emitToolUsed("number", toolCount);
+  };
+
+  const handleChoiceDraft = (mode: "choice" | "list", draft: string) => {
+    setData((prev) => ({
+      ...prev,
+      toolState:
+        mode === "choice"
+          ? { ...prev.toolState, choiceDraft: draft }
+          : { ...prev.toolState, listDraft: draft },
+    }));
+  };
+
+  const handleChoicePicked = (mode: "choice" | "list", picked: string, optionCount: number) => {
+    const current = dataRef.current;
+    const toolCount = distinctToolCount(current, mode);
+    const timestamp = Date.now();
+    setData((prev) => {
+      let next = addHistoryEntry(
+        prev,
+        {
+          tool: mode,
+          title: picked.slice(0, 120),
+          subtitle: t(mode === "choice" ? "tools.choice.name" : "tools.list.name"),
+          color: mode === "choice" ? "#A855F7" : "#6366F1",
+          meta: { option_count: optionCount },
+        },
+        timestamp,
+        signedInRef.current,
+      );
+      next = withToolUsed(next, mode);
+      return {
+        ...next,
+        stats: {
+          ...next.stats,
+          choiceUses: next.stats.choiceUses + (mode === "choice" ? 1 : 0),
+          listPicks: next.stats.listPicks + (mode === "list" ? 1 : 0),
+        },
+      };
+    });
+    if (mode === "choice") emit("random_choice_generated", { option_count: optionCount });
+    else emit("list_item_picked", { item_count: optionCount });
+    emitToolUsed(mode, toolCount);
+  };
+
+  const handleSaveList = (name: string, items: string[]) => {
+    const list: SavedList = { id: createId("list"), name, items, updatedAt: Date.now() };
+    setData((prev) => ({ ...prev, lists: [list, ...prev.lists].slice(0, 40) }));
+    notify(t("choice.saved"));
+  };
+
+  const handleDeleteList = (id: string) => {
+    setData((prev) => ({ ...prev, lists: prev.lists.filter((list) => list.id !== id) }));
+    notify(t("choice.listDeleted"));
+  };
+
+  const handleTransferToWheel = (items: string[]) => {
+    const current = dataRef.current;
+    const colors = templateColors("default");
+    const now = Date.now();
+    const wheel: WheelModel = {
+      id: createId("wheel"),
+      name: uniqueWheelName(t("tools.choice.name"), current.wheels),
+      items: items.map((name, index) => ({
+        id: createId("item"),
+        name: name.slice(0, 32),
+        weight: 1,
+        color: colors[index % colors.length],
+      })),
+      createdAt: now,
+      updatedAt: now,
+      template: "default",
+    };
+    addCreatedWheel(wheel, "default");
+    notify(t("choice.transferred"));
+  };
+
+  const handleTeamConfig = (draft: string, teamCount: number) => {
+    setData((prev) => ({
+      ...prev,
+      toolState: { ...prev.toolState, teamDraft: draft, teamCount },
+    }));
+  };
+
+  const handleTeamGenerated = (teams: string[][], participantCount: number) => {
+    const current = dataRef.current;
+    const toolCount = distinctToolCount(current, "team");
+    const generations = current.stats.teamGenerationsTotal + 1;
+    const timestamp = Date.now();
+    setData((prev) => {
+      let next = addHistoryEntry(
+        prev,
+        {
+          tool: "team",
+          title: `${t("team.title")} · ${teams.length}`,
+          subtitle: t("team.members", { count: participantCount }),
+          color: "#FB923C",
+          meta: { team_count: teams.length, participant_count: participantCount },
+        },
+        timestamp,
+        signedInRef.current,
+      );
+      next = withToolUsed(next, "team");
+      return { ...next, stats: { ...next.stats, teamGenerationsTotal: generations } };
+    });
+    emit("team_generated", {
+      team_count: teams.length,
+      participant_count: participantCount,
+      team_generations_total: generations,
+    });
+    emitToolUsed("team", toolCount);
+  };
+
+  const handleYesNoAnswered = (answer: "yes" | "no", hasQuestion: boolean) => {
+    const current = dataRef.current;
+    const toolCount = distinctToolCount(current, "yesno");
+    const timestamp = Date.now();
+    setData((prev) => {
+      let next = addHistoryEntry(
+        prev,
+        {
+          tool: "yesno",
+          title: answer === "yes" ? t("yesno.yes") : t("yesno.no"),
+          subtitle: t("tools.yesno.name"),
+          color: answer === "yes" ? "#34D399" : "#F87171",
+          meta: { result: answer },
+        },
+        timestamp,
+        signedInRef.current,
+      );
+      next = withToolUsed(next, "yesno");
+      return { ...next, stats: { ...next.stats, yesNoUses: next.stats.yesNoUses + 1 } };
+    });
+    emit("yes_no_generated", { result: answer, has_question: hasQuestion });
+    emitToolUsed("yesno", toolCount);
+  };
+
+  const handleCardDrawn = (card: PlayingCard) => {
+    const current = dataRef.current;
+    const toolCount = distinctToolCount(current, "card");
+    const timestamp = Date.now();
+    const suitKey = `card.suit.${card.suit}` as TranslationKey;
+    setData((prev) => {
+      let next = addHistoryEntry(
+        prev,
+        {
+          tool: "card",
+          title: `${card.rank} ${t(suitKey)}`,
+          subtitle: t("tools.card.name"),
+          color: card.red ? "#DC2626" : "#334155",
+          meta: { rank: card.rank, suit: card.suit },
+        },
+        timestamp,
+        signedInRef.current,
+      );
+      next = withToolUsed(next, "card");
+      return { ...next, stats: { ...next.stats, cardPicks: next.stats.cardPicks + 1 } };
+    });
+    emit("card_picked", { rank: card.rank, suit: card.suit });
+    emitToolUsed("card", toolCount);
+  };
+
+  const handleFeatureAchievements = async (ids: number[]) => {
+    if (!signedIn) return;
+    try {
+      const items = await arion.setFeaturedAchievements(ids);
+      setArionAchievements(items);
+      notify(t("ach.featuredSaved"));
+      trackEvent("achievement_showcased", {
+        achievement_ids: ids.join(","),
+        count: ids.length,
+      });
+    } catch {
+      notify(t("common.error"));
+    }
+  };
+
+  const openArionSheet = (sheet: Exclude<ArionSheet, null>) => {
+    tap();
+    setArionSheet(sheet);
+    if (sheet === "achievements" && signedIn) void refreshArionData(true);
+  };
+
+  const syncState = !signedIn
+    ? "local"
+    : syncing
+      ? "syncing"
+      : !online
+        ? "offline"
+        : syncError
+          ? "error"
+          : data.sync.pending.length > 0
+            ? "pending"
+            : data.sync.lastSyncedAt
+              ? "synced"
+              : "idle";
+
+  const syncLabel = !signedIn
+    ? t("sync.local")
+    : syncing
+      ? t("sync.syncing")
+      : !online
+        ? t("sync.offline")
+        : syncError
+          ? t("sync.error")
+          : data.sync.pending.length > 0
+            ? t("sync.pending", { count: data.sync.pending.length })
+            : data.sync.lastSyncedAt
+              ? t("sync.synced")
+              : t("profile.neverSynced");
+
+  const achievementsSummary = signedIn && arionAchievements
+    ? {
+        unlocked: arionAchievements.filter((item) => item.unlocked).length,
+        total: arionAchievements.length,
+      }
+    : null;
+
+  if (!data.onboarding.completed) {
+    return (
+      <>
+        <div className="app-bg" aria-hidden="true" />
+        <Onboarding
+          language={language}
+          t={t}
+          arionAvailable={arion.available()}
+          loggingIn={loggingIn}
+          onLogin={() => void handleArionLogin()}
+          onComplete={completeOnboarding}
+        />
+        <Toast toast={toast} />
+        <AchievementToast notice={achievementToast} t={t} />
+      </>
+    );
+  }
 
   if (!activeWheel) {
     return (
@@ -392,7 +1738,7 @@ export function App() {
         <button
           type="button"
           className="primary-btn max-w-[240px]"
-          onClick={() => setData(createInitialData())}
+          onClick={() => setData(createInitialData(language))}
         >
           {t("common.confirm")}
         </button>
@@ -405,131 +1751,232 @@ export function App() {
       ? t("home.emptyWheelHint")
       : itemsCountLabel(language, activeWheel.items.length);
 
+  const renderTool = () => {
+    if (!activeTool) return null;
+    switch (activeTool) {
+      case "wheel":
+        return (
+          <WheelScreen
+            language={language}
+            t={t}
+            wheelRef={wheelRef}
+            activeWheel={activeWheel}
+            spinning={spinning}
+            result={result}
+            countLabel={wheelCountLabel}
+            onBack={closeTool}
+            onSpin={() => void performSpin()}
+            onAddOption={() => setOverlay("items")}
+            onOpenWheels={() => setOverlay("wheels")}
+            onApplyTemplate={applyTemplate}
+            onShare={() => void shareCurrentResult()}
+          />
+        );
+      case "dice":
+        return (
+          <DiceTool
+            language={language}
+            t={t}
+            initialType={data.toolState.diceType}
+            initialCount={data.toolState.diceCount}
+            onConfigChange={handleDiceConfig}
+            onRolled={handleDiceRolled}
+            onBack={closeTool}
+          />
+        );
+      case "coin":
+        return (
+          <CoinTool
+            language={language}
+            t={t}
+            onFlipped={handleCoinFlipped}
+            onBack={closeTool}
+          />
+        );
+      case "number":
+        return (
+          <RandomNumberTool
+            language={language}
+            t={t}
+            initial={{
+              min: data.toolState.rnMin,
+              max: data.toolState.rnMax,
+              count: data.toolState.rnCount,
+              unique: data.toolState.rnUnique,
+            }}
+            onConfigChange={handleNumberConfig}
+            onGenerated={handleNumberGenerated}
+            onBack={closeTool}
+          />
+        );
+      case "choice":
+      case "list":
+        return (
+          <ChoiceTool
+            mode={activeTool}
+            language={language}
+            t={t}
+            initialDraft={activeTool === "choice" ? data.toolState.choiceDraft : data.toolState.listDraft}
+            savedLists={data.lists}
+            onDraftChange={(draft) => handleChoiceDraft(activeTool, draft)}
+            onPicked={(picked, count) => handleChoicePicked(activeTool, picked, count)}
+            onSaveList={handleSaveList}
+            onDeleteList={handleDeleteList}
+            onTransferToWheel={activeTool === "choice" ? handleTransferToWheel : undefined}
+            onBack={closeTool}
+          />
+        );
+      case "team":
+        return (
+          <TeamTool
+            language={language}
+            t={t}
+            initialDraft={data.toolState.teamDraft}
+            initialCount={data.toolState.teamCount}
+            onConfigChange={handleTeamConfig}
+            onGenerated={handleTeamGenerated}
+            onBack={closeTool}
+          />
+        );
+      case "yesno":
+        return (
+          <YesNoTool
+            language={language}
+            t={t}
+            onAnswered={handleYesNoAnswered}
+            onBack={closeTool}
+          />
+        );
+      case "card":
+        return (
+          <CardTool
+            language={language}
+            t={t}
+            onDrawn={handleCardDrawn}
+            onBack={closeTool}
+          />
+        );
+      default:
+        return null;
+    }
+  };
+
+  const profileName =
+    data.profile?.firstName || data.profile?.lastName
+      ? data.profile?.firstName || data.profile?.lastName || null
+      : null;
+  const greetingName = signedIn
+    ? arionStatus.user?.firstName || arionStatus.user?.displayName?.split(" ")[0] || profileName
+    : profileName;
+
+  const adsVisible =
+    overlay === null &&
+    arionSheet === null &&
+    activeTool === null &&
+    result === null &&
+    mergeDialog === null &&
+    tab === "home";
+
   return (
     <>
       <div className="app-bg" aria-hidden="true" />
-      <div className="relative mx-auto flex min-h-dvh w-full max-w-[480px] flex-col px-5 pb-[calc(env(safe-area-inset-bottom)+10px)]">
-        <header className="flex items-center gap-3 pt-[calc(env(safe-area-inset-top)+16px)]">
-          <img
-            src="/logo.png"
-            alt=""
-            className="h-11 w-11 shrink-0 rounded-[14px] object-cover shadow-[0_10px_24px_-14px_rgba(20,20,40,0.5)]"
-          />
-          <div className="min-w-0 flex-1">
-            <h1 className="truncate text-[17px] font-extrabold tracking-[-0.02em] text-ink">
-              {t("app.name")}
-            </h1>
-            <p className="mt-0.5 truncate text-[10.5px] font-medium text-muted">
-              {t("app.tagline")}
-            </p>
-          </div>
-          <IconButton
-            label={t("header.settings")}
-            onClick={() => setOverlay("settings")}
-            disabled={spinning}
+      <div className="relative mx-auto flex min-h-dvh w-full max-w-[480px] flex-col">
+        {activeTool ? (
+          <Suspense
+            fallback={
+              <div className="flex min-h-dvh items-center justify-center text-[var(--accent)]">
+                <Loader2 size={24} className="animate-spin" />
+              </div>
+            }
           >
-            <SlidersHorizontal size={17} strokeWidth={2.1} />
-          </IconButton>
-        </header>
-
-        <main className="flex flex-1 flex-col" aria-busy={spinning}>
-          <button
-            type="button"
-            onClick={() => setOverlay("wheels")}
-            disabled={spinning}
-            className="soft-card mx-auto mt-4 flex h-10 max-w-full items-center gap-2 rounded-full px-4 text-[11.5px] font-semibold text-ink transition active:scale-[0.99] disabled:opacity-50"
-            aria-label={t("home.selectWheel")}
-          >
-            <span className="h-2 w-2 shrink-0 rounded-full bg-ink/70" />
-            <span className="max-w-[140px] truncate">{activeWheel.name}</span>
-            <span className="text-[#b0b0b8]">·</span>
-            <span className="shrink-0 font-medium text-muted">
-              {itemsCountLabel(language, activeWheel.items.length)}
-            </span>
-            <ChevronDown size={13} strokeWidth={2.2} className="shrink-0 text-muted" />
-          </button>
-
-          <div className="mx-auto mt-3 w-full max-w-[360px]">
-            <Wheel
-              ref={wheelRef}
-              items={activeWheel.items}
-              spinning={spinning}
-              disabled={spinning}
-              spinLabel={t("home.spinAria")}
-              hubLabel={t("home.spin")}
-              countLabel={wheelCountLabel}
-              onSpin={() => void performSpin()}
-              onAddOption={() => setOverlay("items")}
-            />
+            {renderTool()}
+          </Suspense>
+        ) : (
+          <div className="flex flex-1 flex-col px-5">
+            {tab === "home" ? (
+              <HomeTab
+                wheelRef={wheelRef}
+                activeWheel={activeWheel}
+                language={language}
+                t={t}
+                spinning={spinning}
+                countLabel={wheelCountLabel}
+                resolvedTheme={resolvedTheme}
+                onToggleTheme={() => changeTheme(resolvedTheme === "dark" ? "light" : "dark")}
+                onOpenWheel={() => openTool("wheel")}
+                onManageWheels={() => setOverlay("wheels")}
+                onSpin={() => void performSpin()}
+                onAddOption={() => setOverlay("items")}
+                onOpenTool={openTool}
+                onTabChange={setTab}
+                signedIn={signedIn}
+                displayName={greetingName}
+                syncLabel={syncLabel}
+                syncState={syncState}
+                toolName={(tool) => t(TOOL_META[tool].nameKey)}
+                toolIcon={(tool) => <ToolIcon name={TOOL_META[tool].icon} size={15} />}
+              />
+            ) : null}
+            {tab === "tools" ? (
+              <ToolsTab t={t} onOpenTool={openTool} recentTools={data.stats.recentTools} />
+            ) : null}
+            {tab === "history" ? (
+              <HistoryTab
+                history={data.history}
+                language={language}
+                t={t}
+                signedIn={signedIn}
+                onClear={requestClearHistory}
+              />
+            ) : null}
+            {tab === "profile" ? (
+              <ProfileTab
+                language={language}
+                t={t}
+                profile={data.profile}
+                signedIn={signedIn}
+                arionUser={arionStatus.user}
+                loggingIn={loggingIn}
+                arionAvailable={arion.available()}
+                syncState={syncState}
+                syncLabel={syncLabel}
+                lastSyncedAt={data.sync.lastSyncedAt}
+                pendingCount={data.sync.pending.length}
+                stats={{
+                  wheels: data.wheels.length,
+                  history: data.history.length,
+                  activeDays: data.stats.distinctDays.length,
+                  spins: data.stats.wheelSpins,
+                }}
+                achievementsSummary={achievementsSummary}
+                pointsBalance={signedIn && arionPoints ? arionPoints.balance : null}
+                onEditProfile={() => setProfileDialogOpen(true)}
+                onLogin={() => void handleArionLogin()}
+                onLogout={() => setLogoutDialogOpen(true)}
+                onOpenAchievements={() => openArionSheet("achievements")}
+                onOpenLeaderboard={() => openArionSheet("leaderboard")}
+                onOpenSupport={() => openArionSheet("support")}
+                onOpenSettings={() => setOverlay("settings")}
+                onSyncNow={() => void syncNow(true)}
+              />
+            ) : null}
           </div>
+        )}
 
-          <p className="mt-1 text-center text-[10px] font-medium leading-5 text-muted">
-            {t("home.probabilityHint")}
-          </p>
-
-          <button
-            type="button"
-            onClick={() => {
-              if (activeWheel.items.length === 0) {
-                tap();
-                setOverlay("items");
-                return;
-              }
-              void performSpin();
+        {!activeTool ? (
+          <BottomNav
+            tab={tab}
+            t={t}
+            onChange={(nextTab) => {
+              tap();
+              setTab(nextTab);
+              if (nextTab === "home") trackEvent("screen_view", { screen: "home" });
+              else trackEvent("screen_view", { screen: nextTab });
             }}
-            disabled={spinning}
-            className="primary-btn mt-4 text-[15px] font-bold tracking-[-0.01em]"
-          >
-            {spinning ? (
-              <Loader2 size={18} strokeWidth={2.2} className="animate-spin" />
-            ) : activeWheel.items.length === 0 ? (
-              <Plus size={18} strokeWidth={2.2} />
-            ) : (
-              <Sparkles size={18} strokeWidth={2.2} />
-            )}
-            {spinning
-              ? t("home.spinning")
-              : activeWheel.items.length === 0
-                ? t("home.addOption")
-                : t("home.spin")}
-          </button>
+          />
+        ) : null}
 
-          <div className="mt-3 grid grid-cols-3 gap-2">
-            <button
-              type="button"
-              onClick={() => setOverlay("items")}
-              disabled={spinning}
-              className="soft-card pressable flex h-[58px] flex-col items-center justify-center gap-1 rounded-[17px] text-[10.5px] font-semibold text-[#55555d] disabled:opacity-40"
-            >
-              <ListChecks size={16} strokeWidth={2.1} />
-              {t("home.options")}
-            </button>
-            <button
-              type="button"
-              onClick={() => setOverlay("wheels")}
-              disabled={spinning}
-              className="soft-card pressable flex h-[58px] flex-col items-center justify-center gap-1 rounded-[17px] text-[10.5px] font-semibold text-[#55555d] disabled:opacity-40"
-            >
-              <CircleDot size={16} strokeWidth={2.1} />
-              {t("home.wheels")}
-            </button>
-            <button
-              type="button"
-              onClick={() => setOverlay("history")}
-              disabled={spinning}
-              className="soft-card pressable flex h-[58px] flex-col items-center justify-center gap-1 rounded-[17px] text-[10.5px] font-semibold text-[#55555d] disabled:opacity-40"
-            >
-              <HistoryIcon size={16} strokeWidth={2.1} />
-              {t("home.history")}
-            </button>
-          </div>
-
-          <div className="mt-auto">
-            <Attribution t={t} />
-          </div>
-        </main>
-
-        <AdsSlot visible={overlay === null && result === null} />
+        {adsEnabled ? <AdsSlot visible={adsVisible} /> : null}
       </div>
 
       <ResultModal
@@ -538,6 +1985,7 @@ export function App() {
         t={t}
         onClose={() => setResult(null)}
         onSpinAgain={handleSpinAgain}
+        onShare={() => void shareCurrentResult()}
       />
 
       <ItemsSheet
@@ -568,43 +2016,94 @@ export function App() {
         onAddPreset={addPreset}
       />
 
-      <HistorySheet
-        open={overlay === "history"}
-        history={data.history}
-        language={language}
-        t={t}
-        onClose={() => setOverlay(null)}
-        onClear={requestClearHistory}
-      />
-
       <SettingsSheet
         open={overlay === "settings"}
         language={language}
+        theme={data.settings.theme}
         historyCount={data.history.length}
+        branding={branding}
         t={t}
         onClose={() => setOverlay(null)}
         onLanguageChange={changeLanguage}
+        onThemeChange={changeTheme}
         onClearHistory={requestClearHistory}
+        onResetOnboarding={resetOnboarding}
         onOpenPrivacy={() => setOverlay("privacy")}
         onOpenTerms={() => setOverlay("terms")}
       />
 
-      <InfoSheet
-        open={overlay === "privacy"}
-        kind="privacy"
-        language={language}
-        t={t}
-        onClose={() => setOverlay(null)}
-        onBack={() => setOverlay("settings")}
-      />
-      <InfoSheet
-        open={overlay === "terms"}
-        kind="terms"
-        language={language}
-        t={t}
-        onClose={() => setOverlay(null)}
-        onBack={() => setOverlay("settings")}
-      />
+      <Suspense fallback={null}>
+        {infoMounted ? (
+          <>
+            <InfoSheet
+              open={overlay === "privacy"}
+              kind="privacy"
+              language={language}
+              t={t}
+              onClose={() => setOverlay(null)}
+              onBack={() => setOverlay("settings")}
+            />
+            <InfoSheet
+              open={overlay === "terms"}
+              kind="terms"
+              language={language}
+              t={t}
+              onClose={() => setOverlay(null)}
+              onBack={() => setOverlay("settings")}
+            />
+          </>
+        ) : null}
+
+        {achievementsMounted ? (
+          <AchievementsSheet
+            open={arionSheet === "achievements"}
+            onClose={() => setArionSheet(null)}
+            language={language}
+            t={t}
+            signedIn={signedIn}
+            arionAchievements={arionAchievements}
+            arionPoints={arionPoints}
+            localStats={data.stats}
+            loading={arionLoading}
+            onRefresh={() => void refreshArionData(true)}
+            onFeature={(ids) => void handleFeatureAchievements(ids)}
+            onLogin={() => {
+              setArionSheet(null);
+              void handleArionLogin();
+            }}
+          />
+        ) : null}
+
+        {leaderboardMounted ? (
+          <LeaderboardSheet
+            open={arionSheet === "leaderboard"}
+            onClose={() => setArionSheet(null)}
+            t={t}
+            signedIn={signedIn}
+            appId={arionStatus.appId}
+            currentUserId={arionStatus.user?.userId ?? null}
+            onLogin={() => {
+              setArionSheet(null);
+              void handleArionLogin();
+            }}
+          />
+        ) : null}
+
+        {supportMounted ? (
+          <SupportSheet
+            open={arionSheet === "support"}
+            onClose={() => setArionSheet(null)}
+            language={language}
+            t={t}
+            signedIn={signedIn}
+            notify={notify}
+            onLogin={() => {
+              setArionSheet(null);
+              void handleArionLogin();
+            }}
+          />
+        ) : null}
+      </Suspense>
 
       <PromptDialog
         open={wheelPrompt !== null}
@@ -612,9 +2111,7 @@ export function App() {
         label={t("wheels.nameLabel")}
         placeholder={t("wheels.namePlaceholder")}
         initialValue={wheelPrompt?.mode === "rename" ? wheelPrompt.initialValue : ""}
-        confirmLabel={
-          wheelPrompt?.mode === "rename" ? t("wheels.rename") : t("wheels.create")
-        }
+        confirmLabel={wheelPrompt?.mode === "rename" ? t("wheels.rename") : t("wheels.create")}
         cancelLabel={t("common.cancel")}
         maxLength={32}
         onClose={() => setWheelPrompt(null)}
@@ -637,7 +2134,36 @@ export function App() {
         onClose={() => setConfirmState(null)}
       />
 
+      <ProfileFormDialog
+        open={profileDialogOpen}
+        t={t}
+        initial={data.profile}
+        onClose={() => setProfileDialogOpen(false)}
+        onSave={(profile) => {
+          setData((prev) => ({ ...prev, profile }));
+          setProfileDialogOpen(false);
+          notify(t("profile.editSaved"));
+        }}
+      />
+
+      <LogoutDialog
+        open={logoutDialogOpen}
+        t={t}
+        onClose={() => setLogoutDialogOpen(false)}
+        onKeep={() => void handleLogoutChoice(false)}
+        onClear={() => void handleLogoutChoice(true)}
+      />
+
+      <MergeDialog
+        open={mergeDialog?.open === true}
+        t={t}
+        busy={mergeDialog?.busy === true}
+        onMerge={() => void handleMergeLocal()}
+        onUseCloud={handleUseCloud}
+      />
+
       <Toast toast={toast} />
+      <AchievementToast notice={achievementToast} t={t} />
     </>
   );
 }

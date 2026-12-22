@@ -1,7 +1,9 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">چرخونه شانسی</string>
-    <string name="title_activity_main">چرخونه شانسی</string>
+    <string name="app_name">Lucky Wheel</string>
+    <string name="title_activity_main">Lucky Wheel</string>
+    <string name="oauth_title">ورود با ARION</string>
+    <string name="oauth_close">بستن</string>
     <string name="package_name">wheel.amiraligrr.app</string>
     <string name="custom_url_scheme">wheel.amiraligrr.app</string>
 </resources>

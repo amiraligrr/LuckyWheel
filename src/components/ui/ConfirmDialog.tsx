@@ -30,7 +30,7 @@ export function ConfirmDialog({
           <motion.button
             type="button"
             aria-label={cancelLabel}
-            className="absolute inset-0 h-full w-full bg-[rgba(17,15,24,0.42)]"
+            className="absolute inset-0 h-full w-full bg-[var(--overlay)]"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -49,8 +49,8 @@ export function ConfirmDialog({
             <div
               className={`mb-3 flex h-11 w-11 items-center justify-center rounded-[15px] ${
                 destructive
-                  ? "bg-[#FEF3F2] text-[#D92D20]"
-                  : "bg-[rgba(18,18,24,0.06)] text-ink"
+                  ? "bg-[var(--danger-soft)] text-[var(--danger)]"
+                  : "bg-[var(--surface-2)] text-ink"
               }`}
             >
               <AlertTriangle size={20} strokeWidth={2.1} />
@@ -72,7 +72,7 @@ export function ConfirmDialog({
                   onClose();
                 }}
                 className={`flex h-12 flex-1 items-center justify-center rounded-[15px] text-[14px] font-bold text-white transition active:scale-[0.98] ${
-                  destructive ? "bg-[#D92D20]" : "bg-ink"
+                  destructive ? "bg-[var(--danger)]" : "bg-[var(--accent)]"
                 }`}
               >
                 {confirmLabel}

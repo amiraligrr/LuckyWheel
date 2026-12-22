@@ -1,10 +1,9 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { RotateCcw, Trophy, X } from "lucide-react";
+import { RotateCcw, Share2, Trophy, X } from "lucide-react";
 import { useMemo } from "react";
 import { createPortal } from "react-dom";
-import type { Result } from "../types";
+import type { Language, Result } from "../types";
 import type { Translate } from "../lib/i18n";
-import type { Language } from "../types";
 import { PALETTE, readableInk } from "../lib/colors";
 import { formatPercent } from "../lib/format";
 
@@ -14,6 +13,7 @@ interface ResultModalProps {
   t: Translate;
   onClose: () => void;
   onSpinAgain: () => void;
+  onShare?: () => void;
 }
 
 interface Particle {
@@ -27,7 +27,7 @@ interface Particle {
   round: boolean;
 }
 
-export function ResultModal({ result, language, t, onClose, onSpinAgain }: ResultModalProps) {
+export function ResultModal({ result, language, t, onClose, onSpinAgain, onShare }: ResultModalProps) {
   const particles = useMemo<Particle[]>(() => {
     if (!result) return [];
     return Array.from({ length: 18 }, (_, index) => {
@@ -53,7 +53,7 @@ export function ResultModal({ result, language, t, onClose, onSpinAgain }: Resul
           <motion.button
             type="button"
             aria-label={t("result.close")}
-            className="absolute inset-0 h-full w-full bg-[rgba(20,18,28,0.44)]"
+            className="absolute inset-0 h-full w-full bg-[var(--overlay)]"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -78,7 +78,7 @@ export function ResultModal({ result, language, t, onClose, onSpinAgain }: Resul
                   style={{
                     width: particle.size,
                     height: particle.size,
-                   backgroundColor: particle.color,
+                    backgroundColor: particle.color,
                     borderRadius: particle.round ? 999 : 2,
                   }}
                   initial={{ opacity: 0.95, x: 0, y: 0, scale: 0.4, rotate: 0 }}
@@ -134,11 +134,8 @@ export function ResultModal({ result, language, t, onClose, onSpinAgain }: Resul
               {result.item.name}
             </h2>
 
-            <div className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[rgba(18,18,24,0.055)] px-3 py-1.5 text-[11.5px] font-semibold text-[#4d4d55]">
-              <span
-                className="h-2 w-2 rounded-full"
-                style={{ backgroundColor: result.item.color }}
-              />
+            <div className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[var(--surface-2)] px-3 py-1.5 text-[11.5px] font-semibold text-ink-soft">
+              <span className="h-2 w-2 rounded-full" style={{ backgroundColor: result.item.color }} />
               {t("result.chance", { percent: formatPercent(result.probability, language) })}
             </div>
 
@@ -150,18 +147,30 @@ export function ResultModal({ result, language, t, onClose, onSpinAgain }: Resul
               <button
                 type="button"
                 onClick={onSpinAgain}
-                className="primary-btn min-h-[52px] rounded-[17px] text-[14px] font-bold"
+                className="primary-btn text-[14px] font-bold"
               >
                 <RotateCcw size={16} strokeWidth={2.2} />
                 {t("result.spinAgain")}
               </button>
-              <button
-                type="button"
-                onClick={onClose}
-                className="secondary-btn min-h-[48px] rounded-[16px] text-[13.5px] font-semibold"
-              >
-                {t("result.close")}
-              </button>
+              <div className={onShare ? "grid grid-cols-2 gap-2.5" : "grid grid-cols-1"}>
+                {onShare ? (
+                  <button
+                    type="button"
+                    onClick={onShare}
+                    className="secondary-btn min-h-[46px] rounded-[15px] px-3 text-[12.5px] font-semibold"
+                  >
+                    <Share2 size={15} />
+                    {t("wheel.share")}
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="secondary-btn min-h-[46px] rounded-[15px] px-3 text-[12.5px] font-semibold"
+                >
+                  {t("result.close")}
+                </button>
+              </div>
             </div>
           </motion.div>
         </div>
