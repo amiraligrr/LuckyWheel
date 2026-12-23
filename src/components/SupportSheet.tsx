@@ -168,6 +168,11 @@ export function SupportSheet({ open, onClose, language, t, signedIn, onLogin, no
         dataBase64: item.dataBase64,
       }));
       const created = await arion.submitSupportTicket(cleanSubject, cleanDescription, priority, input);
+      arion.record("app_action", {
+        action: "support_ticket_created",
+        target: String(created.ticketNo).slice(0, 120),
+        metadata: { priority, has_attachments: input.length > 0 },
+      });
       notify(t("support.created"));
       setSubject("");
       setDescription("");
@@ -194,6 +199,11 @@ export function SupportSheet({ open, onClose, language, t, signedIn, onLogin, no
         dataBase64: item.dataBase64,
       }));
       const updated = await arion.replySupportTicket(view.ticket.id, body, input);
+      arion.record("app_action", {
+        action: "support_ticket_replied",
+        target: String(view.ticket.ticketNo).slice(0, 120),
+        metadata: { has_attachments: input.length > 0, body_chars: body.trim().length },
+      });
       setView({ mode: "detail", ticket: updated });
       setReply("");
       setAttachments([]);

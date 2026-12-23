@@ -4,6 +4,8 @@ import {
   ChevronRight,
   Cloud,
   Crown,
+  ExternalLink,
+  LayoutDashboard,
   LifeBuoy,
   Loader2,
   LogIn,
@@ -46,6 +48,7 @@ interface ProfileTabProps {
   onOpenSupport: () => void;
   onOpenSettings: () => void;
   onSyncNow: () => void;
+  onOpenArionPanel: (panel: "portal" | "owner") => void;
 }
 
 function formatDateTime(timestamp: number, language: "fa" | "en"): string {
@@ -83,8 +86,10 @@ export function ProfileTab({
   onOpenSupport,
   onOpenSettings,
   onSyncNow,
+  onOpenArionPanel,
 }: ProfileTabProps) {
   const Forward = language === "fa" ? ChevronLeft : ChevronRight;
+  const isAdmin = Boolean(arionUser?.isAdmin || arionUser?.role === "admin");
   const displayName = signedIn
     ? arionUser?.displayName ||
       [arionUser?.firstName, arionUser?.lastName].filter(Boolean).join(" ") ||
@@ -133,6 +138,12 @@ export function ProfileTab({
                 {signedIn ? <ShieldCheck size={11} /> : <UserRound size={11} />}
                 {accountLabel}
               </span>
+              {signedIn && isAdmin ? (
+                <span className="badge badge-admin">
+                  <ShieldCheck size={11} />
+                  {t("profile.adminBadge")}
+                </span>
+              ) : null}
               {signedIn && arionUser?.username ? (
                 <span className="truncate text-[10px] font-medium text-muted" dir="ltr">
                   @{arionUser.username}
@@ -211,6 +222,52 @@ export function ProfileTab({
                   {refreshingProfile ? t("profile.refreshingProfile") : t("profile.refreshProfile")}
                 </button>
               </div>
+            </div>
+            {isAdmin ? (
+              <div className="mt-2 flex items-start gap-2.5 rounded-[16px] border border-amber-400/30 bg-amber-400/10 p-3">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[11px] bg-amber-400/20 text-amber-500">
+                  <ShieldCheck size={16} />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-[11.5px] font-bold text-ink">{t("profile.adminBadge")}</p>
+                  <p className="mt-0.5 text-[9.5px] font-medium leading-4 text-muted">{t("profile.adminHint")}</p>
+                </div>
+              </div>
+            ) : null}
+            <div className="mt-2 overflow-hidden rounded-[16px] bg-[var(--surface-2)]">
+              <button
+                type="button"
+                onClick={() => onOpenArionPanel("portal")}
+                className="flex w-full items-center gap-2.5 px-3 py-3 text-start transition active:bg-[var(--surface-3)]"
+              >
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] bg-[var(--accent-soft)] text-[var(--accent)]">
+                  <LayoutDashboard size={16} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[11.5px] font-semibold text-ink">{t("profile.arionPanel")}</span>
+                  <span className="mt-0.5 block truncate text-[9.5px] font-medium text-muted">{t("profile.arionPanelHint")}</span>
+                </span>
+                <ExternalLink size={13} className="shrink-0 text-faint" />
+              </button>
+              {isAdmin ? (
+                <>
+                  <div className="mx-3 h-px bg-[var(--hairline)]" />
+                  <button
+                    type="button"
+                    onClick={() => onOpenArionPanel("owner")}
+                    className="flex w-full items-center gap-2.5 px-3 py-3 text-start transition active:bg-[var(--surface-3)]"
+                  >
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] bg-amber-400/15 text-amber-500">
+                      <ShieldCheck size={16} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[11.5px] font-semibold text-ink">{t("profile.ownerConsole")}</span>
+                      <span className="mt-0.5 block truncate text-[9.5px] font-medium text-muted">{t("profile.ownerConsoleHint")}</span>
+                    </span>
+                    <ExternalLink size={13} className="shrink-0 text-faint" />
+                  </button>
+                </>
+              ) : null}
             </div>
             <div className="mt-2 rounded-[16px] bg-[var(--surface-2)] p-3">
               <div className="flex items-center justify-between gap-2">

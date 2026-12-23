@@ -1,4 +1,4 @@
-import { ChevronDown, ListChecks, Maximize2, Moon, Pencil, Plus, Sparkles, Sun } from "lucide-react";
+import { ChevronDown, ListChecks, Maximize2, Moon, Pencil, Plus, ShieldCheck, Sparkles, Sun } from "lucide-react";
 import type { ReactNode, RefObject } from "react";
 import type { Wheel as WheelModel } from "../types";
 import type { Translate } from "../lib/i18n";
@@ -25,6 +25,9 @@ interface HomeTabProps {
   onTabChange: (tab: MainTab) => void;
   signedIn: boolean;
   displayName: string | null;
+  pictureUrl: string | null;
+  isAdmin: boolean;
+  onOpenProfile: () => void;
   syncLabel: string;
   syncState: string;
   toolName: (tool: ToolId) => string;
@@ -50,6 +53,9 @@ export function HomeTab({
   onTabChange,
   signedIn,
   displayName,
+  pictureUrl,
+  isAdmin,
+  onOpenProfile,
   syncLabel,
   syncState,
   toolName,
@@ -61,17 +67,33 @@ export function HomeTab({
   return (
     <div className="fade-up flex flex-1 flex-col pb-28">
       <header className="flex items-center gap-2.5 pt-[calc(env(safe-area-inset-top)+12px)]">
-        <img
-          src="/logo.png"
-          alt=""
-          className="h-10 w-10 shrink-0 rounded-[13px] object-cover shadow-[0_10px_22px_-14px_rgba(109,40,217,0.6)]"
-        />
+        <button
+          type="button"
+          onClick={onOpenProfile}
+          className="home-avatar-btn flex h-10 w-10 items-center justify-center"
+          aria-label={t("home.openProfile")}
+        >
+          {pictureUrl ? (
+            <img
+              key={pictureUrl}
+              src={pictureUrl}
+              alt=""
+              className="h-full w-full object-cover"
+              onError={(event) => {
+                event.currentTarget.style.display = "none";
+              }}
+            />
+          ) : (
+            <img src="/logo.png" alt="" className="h-full w-full object-cover" />
+          )}
+        </button>
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-[18px] font-extrabold tracking-[-0.02em] text-ink">
-            {t("app.name")}
+          <h1 className="home-greeting text-[18px] font-extrabold tracking-[-0.02em] text-ink">
+            {displayName ? t("home.greeting", { name: ` ${displayName}` }) : t("app.name")}
           </h1>
-          <p className="mt-0.5 truncate text-[10px] font-medium text-muted">
-            {t("app.tagline")}
+          <p className="mt-0.5 flex items-center gap-1 truncate text-[10px] font-medium text-muted">
+            {isAdmin ? <ShieldCheck size={11} className="shrink-0 text-amber-500" /> : null}
+            <span className="truncate">{isAdmin ? t("profile.adminBadge") : t("app.tagline")}</span>
           </p>
         </div>
         <IconButton

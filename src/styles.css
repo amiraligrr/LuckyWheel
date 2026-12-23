@@ -1521,3 +1521,34 @@ html[data-intro="loading"] #root > *:not(.app-intro) {
     scroll-behavior: auto !important;
   }
 }
+
+.badge-admin {
+  color: #b45309;
+  background: rgba(251, 191, 36, 0.18);
+  border: 1px solid rgba(251, 191, 36, 0.35);
+}
+
+[data-theme="dark"] .badge-admin {
+  color: #fbbf24;
+}
+
+.home-avatar-btn {
+  position: relative;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  box-shadow: var(--shadow-soft);
+  transition: transform 0.16s ease;
+}
+
+.home-avatar-btn:active {
+  transform: scale(0.96);
+}
+
+.home-greeting {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

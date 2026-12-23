@@ -28,10 +28,14 @@ import { templateColors, type CoinSide, type PlayingCard } from "./lib/random";
 import { formatPercent } from "./lib/format";
 import {
   arion,
+  arionPanelUrl,
   clearCachedArionProfile,
+  isArionAdmin,
   loadCachedArionProfile,
   mergeArionUser,
+  resolveArionAssetUrl,
   saveCachedArionProfile,
+  versionArionAssetUrl,
 } from "./lib/arion";
 import { trackEvent, type AnalyticsProperties } from "./lib/analytics";
 import {
@@ -499,6 +503,34 @@ export function App() {
     [scheduleArionRefresh],
   );
 
+  const recordWheelAction = useCallback((action: string, wheel: WheelModel, template?: string) => {
+    const payload: Record<string, unknown> = {
+      action: action.slice(0, 64),
+      wheel_id: wheel.id.slice(0, 80),
+      wheel_name: wheel.name.slice(0, 120),
+      wheel_type: (wheel.template ?? "default").slice(0, 40),
+      option_count: wheel.items.length,
+    };
+    if (template) payload.template = template.slice(0, 40);
+    arion.record("wheel_action", payload);
+  }, []);
+
+  const recordAppAction = useCallback((action: string, target?: string, metadata?: Record<string, unknown>) => {
+    const payload: Record<string, unknown> = { action: action.slice(0, 64) };
+    if (target) payload.target = target.slice(0, 120);
+    if (metadata && Object.keys(metadata).length > 0) payload.metadata = metadata;
+    arion.record("app_action", payload);
+  }, []);
+
+  const openArionPanel = useCallback(
+    async (panel: "portal" | "owner") => {
+      tap();
+      const ok = await arion.openUrl(arionPanelUrl(panel));
+      if (!ok) notify(tRef.current("common.error"));
+    },
+    [notify, tap],
+  );
+
   const syncNow = useCallback(
     async (forcePull = false) => {
       if (!arion.available() || !signedInRef.current || syncInFlightRef.current) return;
@@ -529,6 +561,11 @@ export function App() {
         } else if (patch.sent.length > 0 || patch.items.length > 0) {
           scheduleArionRefresh();
         }
+        recordAppAction("sync_completed", undefined, {
+          sent: patch.sent.length,
+          received: patch.items.length,
+          first_ready: firstReady,
+        });
       } catch {
         setSyncError(true);
         trackEvent("cloud_sync_failed");
@@ -537,7 +574,7 @@ export function App() {
         setSyncing(false);
       }
     },
-    [scheduleArionRefresh],
+    [recordAppAction, scheduleArionRefresh],
   );
 
   const prepareAccountLink = useCallback(
@@ -572,6 +609,7 @@ export function App() {
               };
             });
             trackEvent("cloud_sync_completed");
+            recordAppAction("cloud_replaced", undefined, { items: response.items.length, first_sync: true });
             arion.flush();
             scheduleArionRefresh();
             notify(tRef.current("sync.mergeDone"));
@@ -596,6 +634,7 @@ export function App() {
             };
           });
           trackEvent("cloud_sync_completed");
+          recordAppAction("cloud_uploaded", undefined, { sent: patch.sent.length, received: patch.items.length, first_sync: true });
           arion.flush();
           scheduleArionRefresh();
           notify(tRef.current("sync.cloudEmpty"));
@@ -606,7 +645,7 @@ export function App() {
         accountLinkInFlightRef.current = false;
       }
     },
-    [notify, scheduleArionRefresh],
+    [notify, recordAppAction, scheduleArionRefresh],
   );
 
   const handleMergeLocal = async () => {
@@ -632,6 +671,7 @@ export function App() {
       });
       setMergeDialog(null);
       trackEvent("cloud_sync_completed");
+      recordAppAction("cloud_merged", undefined, { sent: patch.sent.length, received: patch.items.length });
       arion.flush();
       scheduleArionRefresh();
       notify(t("sync.mergeDone"));
@@ -660,6 +700,7 @@ export function App() {
     });
     setMergeDialog(null);
     trackEvent("cloud_sync_completed");
+    recordAppAction("cloud_use_cloud", undefined, { items: dialog.cloudItems.length });
     arion.flush();
     scheduleArionRefresh();
     notify(t("sync.mergeDone"));
@@ -681,6 +722,7 @@ export function App() {
       commitArionStatus({ ...status, signedIn: true }, user);
       lastProfileRefreshRef.current = Date.now();
       seenServerUnlockedRef.current = null;
+      recordAppAction("login", "arion", { admin: isArionAdmin(user) });
       if (!dataRef.current.onboarding.completed) {
         setData((prev) => ({
           ...prev,
@@ -705,6 +747,7 @@ export function App() {
   const handleLogoutChoice = async (clearLocal: boolean) => {
     setLogoutDialogOpen(false);
     trackEvent("arion_logout");
+    recordAppAction("logout", "arion", { clear_local: clearLocal });
     try {
       await arion.logout();
     } catch {
@@ -975,6 +1018,7 @@ export function App() {
     trackEvent("onboarding_completed");
     if (skippedProfile) trackEvent("onboarding_skipped");
     if (profile) trackEvent("quick_profile_created");
+    recordAppAction("onboarding_completed", undefined, { skipped_profile: skippedProfile, has_profile: Boolean(profile) });
     setData((prev) => ({
       ...prev,
       onboarding: { completed: true, profileSkipped: skippedProfile, completedAt: Date.now() },
@@ -986,6 +1030,7 @@ export function App() {
     tap();
     setActiveTool(tool);
     trackEvent("screen_view", { screen: `tool_${tool}` });
+    recordAppAction("tool_opened", tool);
     if (tool === "wheel") emit("wheel_opened");
     if (tool === "dice") emit("dice_opened");
   };
@@ -997,6 +1042,7 @@ export function App() {
 
   const changeTheme = (theme: ThemeMode) => {
     tap();
+    recordAppAction("theme_changed", theme);
     setData((prev) => {
       const settings = { ...prev.settings, theme };
       let next: AppData = { ...prev, settings };
@@ -1016,6 +1062,7 @@ export function App() {
   const changeLanguage = (nextLanguage: Language) => {
     if (nextLanguage === language) return;
     tap();
+    recordAppAction("language_changed", nextLanguage);
     setData((prev) => {
       const settings = { ...prev.settings, language: nextLanguage };
       let next: AppData = { ...prev, settings };
@@ -1036,6 +1083,7 @@ export function App() {
     setOverlay(null);
     setTab("home");
     setData((prev) => ({ ...prev, onboarding: { completed: false } }));
+    recordAppAction("onboarding_reset");
     notify(t("settings.resetOnboardingDone"));
   };
 
@@ -1084,13 +1132,15 @@ export function App() {
         option_count: items.length,
       });
       emit("wheel_saved", { wheel_id: wheel.id, option_count: items.length });
+      recordWheelAction("options_changed", updatedWheel);
     }
     if (appearanceChanged) {
       emit("wheel_edited", { wheel_id: wheel.id, change_type: "appearance" });
+      recordWheelAction("updated", updatedWheel);
     }
   };
 
-  const addCreatedWheel = (wheel: WheelModel, template: WheelTemplate) => {
+  const addCreatedWheel = (wheel: WheelModel, template: WheelTemplate, recordAction: string, templateTag?: string) => {
     const now = wheel.updatedAt;
     setData((prev) => {
       let next: AppData = {
@@ -1124,6 +1174,7 @@ export function App() {
       option_count: wheel.items.length,
     });
     emit("wheel_template_used", { template, distinct_templates: templateCount });
+    recordWheelAction(recordAction, wheel, templateTag ?? template);
   };
 
   const submitWheelPrompt = (value: string) => {
@@ -1137,7 +1188,7 @@ export function App() {
     if (wheelPrompt.mode === "create") {
       const template = dataRef.current.toolState.wheelTemplate ?? "default";
       const wheel = createBlankWheel(uniqueWheelName(name, dataRef.current.wheels), language, template);
-      addCreatedWheel(wheel, template);
+      addCreatedWheel(wheel, template, "created");
       setOverlay(null);
       wheelRef.current?.reset();
       notify(t("wheels.created"));
@@ -1163,6 +1214,7 @@ export function App() {
           return next;
         });
         emit("wheel_saved", { wheel_id: updated.id, option_count: updated.items.length });
+        recordWheelAction("updated", updated);
       }
       notify(t("wheels.renamed"));
     }
@@ -1180,7 +1232,7 @@ export function App() {
       updatedAt: now,
       template: wheel.template ?? "default",
     };
-    addCreatedWheel(copy, copy.template ?? "default");
+    addCreatedWheel(copy, copy.template ?? "default", "duplicated");
     notify(t("wheels.duplicated"));
   };
 
@@ -1215,6 +1267,7 @@ export function App() {
         });
         if (activeWheel?.id === wheel.id) wheelRef.current?.reset();
         emit("wheel_deleted", { wheel_id: wheel.id });
+        recordWheelAction("deleted", wheel);
         notify(t("wheels.deleted"));
       },
     });
@@ -1224,7 +1277,7 @@ export function App() {
     tap();
     const base = wheelFromPreset(preset, language);
     const wheel = { ...base, name: uniqueWheelName(base.name, dataRef.current.wheels), template: "default" as const };
-    addCreatedWheel(wheel, "default");
+    addCreatedWheel(wheel, "default", "preset_added", preset.id);
     setOverlay(null);
     wheelRef.current?.reset();
     notify(t("wheels.created"));
@@ -1236,6 +1289,7 @@ export function App() {
     setOverlay(null);
     setData((prev) => ({ ...prev, activeWheelId: wheel.id }));
     wheelRef.current?.reset();
+    recordWheelAction("selected", wheel);
     notify(t("wheels.switched"));
   };
 
@@ -1283,6 +1337,7 @@ export function App() {
     emit("wheel_edited", { wheel_id: wheel.id, change_type: "appearance" });
     emit("wheel_template_used", { template, distinct_templates: templateCount });
     emit("wheel_saved", { wheel_id: wheel.id, option_count: updated.items.length });
+    recordWheelAction("template_applied", updated, template);
     notify(t("wheel.themeApplied"));
   };
 
@@ -1407,6 +1462,10 @@ export function App() {
         wheel_type: activeWheel?.template ?? "default",
         option_count: activeWheel?.items.length ?? 0,
       });
+      recordAppAction("result_shared", res.wheelName, {
+        probability: Math.round(res.probability * 100) / 100,
+        wheel_id: activeWheel?.id.slice(0, 80),
+      });
     } else {
       notify(t("common.error"));
     }
@@ -1438,6 +1497,7 @@ export function App() {
           }
           return next;
         });
+        recordAppAction("history_cleared", undefined, { count });
         notify(t("history.cleared"));
       },
     });
@@ -1449,6 +1509,7 @@ export function App() {
 
   const handleDiceConfig = (sides: DieType, count: number) => {
     setData((prev) => ({ ...prev, toolState: { ...prev.toolState, diceType: sides, diceCount: count } }));
+    recordAppAction("tool_config_changed", "dice", { sides, count });
   };
 
   const handleDiceRolled = (sides: DieType, count: number, results: number[]) => {
@@ -1490,6 +1551,12 @@ export function App() {
     });
     if (count > 1) emit("dice_batch_rolled", { dice_type: `D${sides}`, dice_count: count, total });
     emitToolUsed("dice", toolCount);
+    arion.record("dice_roll", {
+      sides,
+      dice_count: results.length,
+      total,
+      results: results.slice(0, 10),
+    });
   };
 
   const handleCoinFlipped = (side: CoinSide) => {
@@ -1515,6 +1582,7 @@ export function App() {
     });
     emit("coin_flipped", { result: side });
     emitToolUsed("coin", toolCount);
+    arion.record("coin_flip", { result: side });
   };
 
   const handleNumberConfig = (next: { min: string; max: string; count: string; unique: boolean }) => {
@@ -1568,6 +1636,13 @@ export function App() {
       total_results: totalResults,
     });
     emitToolUsed("number", toolCount);
+    arion.record("number_generated", {
+      min_value: meta.min,
+      max_value: meta.max,
+      count: meta.count,
+      unique: meta.unique,
+      results: numbers.slice(0, 100),
+    });
   };
 
   const handleChoiceDraft = (mode: "choice" | "list", draft: string) => {
@@ -1610,16 +1685,27 @@ export function App() {
     if (mode === "choice") emit("random_choice_generated", { option_count: optionCount });
     else emit("list_item_picked", { item_count: optionCount });
     emitToolUsed(mode, toolCount);
+    arion.record("choice_pick", {
+      mode,
+      picked: picked.slice(0, 200),
+      option_count: optionCount,
+    });
   };
 
   const handleSaveList = (name: string, items: string[]) => {
     const list: SavedList = { id: createId("list"), name, items, updatedAt: Date.now() };
     setData((prev) => ({ ...prev, lists: [list, ...prev.lists].slice(0, 40) }));
+    recordAppAction("list_saved", name, { item_count: items.length, list_id: list.id.slice(0, 80) });
     notify(t("choice.saved"));
   };
 
   const handleDeleteList = (id: string) => {
+    const target = dataRef.current.lists.find((list) => list.id === id);
     setData((prev) => ({ ...prev, lists: prev.lists.filter((list) => list.id !== id) }));
+    recordAppAction("list_deleted", target?.name ?? id, {
+      list_id: id.slice(0, 80),
+      item_count: target?.items.length ?? 0,
+    });
     notify(t("choice.listDeleted"));
   };
 
@@ -1640,7 +1726,8 @@ export function App() {
       updatedAt: now,
       template: "default",
     };
-    addCreatedWheel(wheel, "default");
+    addCreatedWheel(wheel, "default", "transferred_from_list", "list");
+    recordAppAction("list_transferred", undefined, { wheel_id: wheel.id.slice(0, 80), option_count: wheel.items.length });
     notify(t("choice.transferred"));
   };
 
@@ -1678,6 +1765,19 @@ export function App() {
       team_generations_total: generations,
     });
     emitToolUsed("team", toolCount);
+    const cappedTeams: string[][] = [];
+    let nameBudget = 120;
+    for (const team of teams.slice(0, 20)) {
+      if (nameBudget <= 0) break;
+      const take = team.slice(0, Math.min(30, nameBudget));
+      cappedTeams.push(take.map((name) => name.slice(0, 40)));
+      nameBudget -= take.length;
+    }
+    arion.record("team_generated", {
+      team_count: teams.length,
+      participant_count: participantCount,
+      teams: cappedTeams,
+    });
   };
 
   const handleYesNoAnswered = (answer: "yes" | "no", hasQuestion: boolean) => {
@@ -1702,6 +1802,7 @@ export function App() {
     });
     emit("yes_no_generated", { result: answer, has_question: hasQuestion });
     emitToolUsed("yesno", toolCount);
+    arion.record("yesno_answer", { answer, has_question: hasQuestion });
   };
 
   const handleCardDrawn = (card: PlayingCard) => {
@@ -1727,6 +1828,11 @@ export function App() {
     });
     emit("card_picked", { rank: card.rank, suit: card.suit });
     emitToolUsed("card", toolCount);
+    arion.record("card_draw", {
+      rank: card.rank.slice(0, 10),
+      suit: card.suit.slice(0, 20),
+      red: card.red,
+    });
   };
 
   const handleFeatureAchievements = async (ids: number[]) => {
@@ -1739,6 +1845,7 @@ export function App() {
         achievement_ids: ids.join(","),
         count: ids.length,
       });
+      recordAppAction("achievements_showcased", undefined, { count: ids.length, ids: ids.slice(0, 5) });
     } catch {
       notify(t("common.error"));
     }
@@ -1747,6 +1854,7 @@ export function App() {
   const openArionSheet = (sheet: Exclude<ArionSheet, null>) => {
     tap();
     setArionSheet(sheet);
+    recordAppAction("arion_sheet_opened", sheet);
     if (sheet === "achievements" && signedIn) void refreshArionData(true);
   };
 
@@ -1949,6 +2057,10 @@ export function App() {
   const greetingName = signedIn
     ? arionStatus.user?.firstName || arionStatus.user?.displayName?.split(" ")[0] || profileName
     : profileName;
+  const homePictureUrl = signedIn
+    ? versionArionAssetUrl(resolveArionAssetUrl(arionStatus.user?.pictureUrl), arionProfileRevision)
+    : null;
+  const homeIsAdmin = signedIn && isArionAdmin(arionStatus.user);
 
   const adsVisible =
     overlay === null &&
@@ -1992,6 +2104,9 @@ export function App() {
                 onTabChange={setTab}
                 signedIn={signedIn}
                 displayName={greetingName}
+                pictureUrl={homePictureUrl}
+                isAdmin={homeIsAdmin}
+                onOpenProfile={() => setTab("profile")}
                 syncLabel={syncLabel}
                 syncState={syncState}
                 toolName={(tool) => t(TOOL_META[tool].nameKey)}
@@ -2042,6 +2157,7 @@ export function App() {
                 onOpenSupport={() => openArionSheet("support")}
                 onOpenSettings={() => setOverlay("settings")}
                 onSyncNow={() => void syncNow(true)}
+                onOpenArionPanel={(panel) => void openArionPanel(panel)}
               />
             ) : null}
           </div>
@@ -2054,6 +2170,7 @@ export function App() {
             onChange={(nextTab) => {
               tap();
               setTab(nextTab);
+              recordAppAction("tab_viewed", nextTab);
               if (nextTab === "home") trackEvent("screen_view", { screen: "home" });
               else trackEvent("screen_view", { screen: nextTab });
             }}
@@ -2226,6 +2343,11 @@ export function App() {
         onSave={(profile) => {
           setData((prev) => ({ ...prev, profile }));
           setProfileDialogOpen(false);
+          recordAppAction("profile_saved", undefined, {
+            has_profile: Boolean(profile),
+            has_name: Boolean(profile?.firstName || profile?.lastName),
+            has_phone: Boolean(profile?.phone),
+          });
           notify(t("profile.editSaved"));
         }}
       />

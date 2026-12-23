@@ -401,12 +401,10 @@ No location, camera, microphone or storage permission is requested.
 
 ## Branding
 
-Shown only at the very top of **Settings** (not on Home or Profile):
+Shown at the top of **Settings**, on the launch intro, and in the app sign-in profile links:
 
 ```text
 Powered by ARION
-Amiraligrr Resource & Infrastructure Operations Network
-founded by Amiraligrr , for everyone , everywhere
 ```
 
 ---
@@ -424,11 +422,7 @@ founded by Amiraligrr , for everyone , everywhere
 
 ## Credits
 
-Made by **Amiraligrr**.
-
-**Powered by ARION** — Amiraligrr Resource & Infrastructure Operations Network.
-
-founded by Amiraligrr , for everyone , everywhere.
+**Powered by ARION**
 
 GitHub: <https://github.com/amiraligrr>
 
