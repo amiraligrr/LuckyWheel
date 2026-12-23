@@ -9,6 +9,7 @@ import androidx.annotation.NonNull;
 import com.amiraligrr.arion.ARION;
 import com.amiraligrr.arion.ARIONIdentity;
 import com.amiraligrr.arion.ArionAchievement;
+import com.amiraligrr.arion.ArionAd;
 import com.amiraligrr.arion.ArionCallback;
 import com.amiraligrr.arion.ArionException;
 import com.amiraligrr.arion.ArionLeaderboardEntry;
@@ -38,6 +39,7 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Capacitor bridge for the official ARION Android SDK: identity (OAuth + PKCE via the
@@ -47,6 +49,8 @@ import java.util.Map;
  */
 @CapacitorPlugin(name = "Arion")
 public class ArionPlugin extends Plugin {
+
+    private final Map<String, ArionAd> loadedAds = new ConcurrentHashMap<>();
 
     private final ARIONIdentity.AuthListener authListener = new ARIONIdentity.AuthListener() {
         @Override
@@ -83,6 +87,8 @@ public class ArionPlugin extends Plugin {
         JSObject branding = new JSObject();
         branding.put("poweredBy", ArionBranding.POWERED_BY);
         branding.put("fullAttribution", ArionBranding.FULL_ATTRIBUTION);
+        branding.put("fullName", ArionBranding.FULL_NAME);
+        branding.put("expanded", ArionBranding.EXPANDED);
         result.put("branding", branding);
         call.resolve(result);
     }
@@ -155,6 +161,110 @@ public class ArionPlugin extends Plugin {
         JSObject result = new JSObject();
         result.put("value", value);
         call.resolve(result);
+    }
+
+    @PluginMethod
+    public void getConfigString(PluginCall call) {
+        String key = call.getString("key");
+        if (key == null || key.trim().isEmpty()) {
+            call.reject("key is required", "validation_error");
+            return;
+        }
+        String fallback = call.getString("defaultValue", "");
+        String value = ARION.getConfig().getString(key, fallback == null ? "" : fallback);
+        JSObject result = new JSObject();
+        result.put("value", value);
+        call.resolve(result);
+    }
+
+    @PluginMethod
+    public void loadAds(PluginCall call) {
+        String placement = call.getString("placement", "home_native");
+        if (placement == null || placement.trim().isEmpty()) {
+            call.reject("placement is required", "validation_error");
+            return;
+        }
+        final String key = placement.trim();
+        ARION.getAds().load(key, new ArionCallback<List<ArionAd>>() {
+            @Override
+            public void onSuccess(List<ArionAd> ads) {
+                loadedAds.clear();
+                JSArray array = new JSArray();
+                if (ads != null) {
+                    for (ArionAd ad : ads) {
+                        loadedAds.put(adKey(ad.getPlacement(), ad.getCampaignId()), ad);
+                        JSObject obj = new JSObject();
+                        obj.put("campaignId", ad.getCampaignId());
+                        obj.put("placement", ad.getPlacement());
+                        obj.put("title", ad.getTitle());
+                        obj.put("description", ad.getDescription() == null ? JSONObject.NULL : ad.getDescription());
+                        obj.put("imageUrl", ad.getImageUrl() == null ? JSONObject.NULL : ad.getImageUrl());
+                        obj.put("url", ad.openUrl() == null ? JSONObject.NULL : ad.openUrl());
+                        array.put(obj);
+                    }
+                }
+                JSObject result = new JSObject();
+                result.put("items", array);
+                call.resolve(result);
+            }
+
+            @Override
+            public void onError(@NonNull ArionException error) {
+                call.reject(error.getMessage(), error.getCode());
+            }
+        });
+    }
+
+    @PluginMethod
+    public void recordAdImpression(PluginCall call) {
+        Integer campaignId = call.getInt("campaignId");
+        String placement = call.getString("placement", "home_native");
+        ArionAd ad = campaignId == null || placement == null ? null : loadedAds.get(adKey(placement, campaignId));
+        if (ad == null) {
+            call.reject("Ad is not loaded", "ad_not_loaded");
+            return;
+        }
+        ad.recordImpression(new ArionCallback<Integer>() {
+            @Override
+            public void onSuccess(Integer value) {
+                JSObject result = new JSObject();
+                result.put("id", value == null ? 0 : value);
+                call.resolve(result);
+            }
+
+            @Override
+            public void onError(@NonNull ArionException error) {
+                call.reject(error.getMessage(), error.getCode());
+            }
+        });
+    }
+
+    @PluginMethod
+    public void recordAdClick(PluginCall call) {
+        Integer campaignId = call.getInt("campaignId");
+        String placement = call.getString("placement", "home_native");
+        ArionAd ad = campaignId == null || placement == null ? null : loadedAds.get(adKey(placement, campaignId));
+        if (ad == null) {
+            call.reject("Ad is not loaded", "ad_not_loaded");
+            return;
+        }
+        ad.recordClick(new ArionCallback<Integer>() {
+            @Override
+            public void onSuccess(Integer value) {
+                JSObject result = new JSObject();
+                result.put("id", value == null ? 0 : value);
+                call.resolve(result);
+            }
+
+            @Override
+            public void onError(@NonNull ArionException error) {
+                call.reject(error.getMessage(), error.getCode());
+            }
+        });
+    }
+
+    private static String adKey(String placement, int campaignId) {
+        return placement + ":" + campaignId;
     }
 
     @PluginMethod

@@ -106,6 +106,17 @@ export interface ArionSupportTicketDetail {
 export interface ArionBranding {
   poweredBy: string;
   fullAttribution: string;
+  fullName?: string;
+  expanded?: string;
+}
+
+export interface ArionAd {
+  campaignId: number;
+  placement: string;
+  title: string;
+  description?: string | null;
+  imageUrl?: string | null;
+  url?: string | null;
 }
 
 export interface ArionStatus {
@@ -131,6 +142,10 @@ interface ArionPlugin {
   flush(): Promise<void>;
   refreshConfig(): Promise<void>;
   getConfigBool(options: { key: string; defaultValue?: boolean }): Promise<{ value: boolean }>;
+  getConfigString(options: { key: string; defaultValue?: string }): Promise<{ value: string }>;
+  loadAds(options: { placement: string }): Promise<{ items: ArionAd[] }>;
+  recordAdImpression(options: { campaignId: number; placement: string }): Promise<{ id: number }>;
+  recordAdClick(options: { campaignId: number; placement: string }): Promise<{ id: number }>;
   login(): Promise<ArionUser>;
   logout(): Promise<void>;
   refreshUser(): Promise<ArionUser>;
@@ -174,4 +189,6 @@ export function isArionNativeAvailable(): boolean {
 export const FALLBACK_BRANDING: ArionBranding = {
   poweredBy: "Powered by ARION",
   fullAttribution: "Powered by ARION",
+  fullName: "Amiraligrr Resource & Intelligence Operations Network",
+  expanded: "ARION (Amiraligrr Resource & Intelligence Operations Network)",
 };

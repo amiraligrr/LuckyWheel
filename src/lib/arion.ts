@@ -3,6 +3,7 @@ import {
   FALLBACK_BRANDING,
   isArionNativeAvailable,
   type ArionAchievement,
+  type ArionAd,
   type ArionLeaderboardEntry,
   type ArionPointsSummary,
   type ArionStatus,
@@ -216,6 +217,44 @@ export const arion = {
       return Boolean(res.value);
     } catch {
       return defaultValue;
+    }
+  },
+
+  async getConfigString(key: string, defaultValue = ""): Promise<string> {
+    if (!isArionNativeAvailable()) return defaultValue;
+    try {
+      const res = await ArionNative.getConfigString({ key, defaultValue });
+      return typeof res.value === "string" ? res.value : defaultValue;
+    } catch {
+      return defaultValue;
+    }
+  },
+
+  async loadAds(placement: string): Promise<ArionAd[]> {
+    if (!isArionNativeAvailable()) return [];
+    try {
+      const res = await ArionNative.loadAds({ placement });
+      return res.items ?? [];
+    } catch {
+      return [];
+    }
+  },
+
+  async recordAdImpression(campaignId: number, placement: string): Promise<void> {
+    if (!isArionNativeAvailable()) return;
+    try {
+      await ArionNative.recordAdImpression({ campaignId, placement });
+    } catch {
+      // Best-effort only.
+    }
+  },
+
+  async recordAdClick(campaignId: number, placement: string): Promise<void> {
+    if (!isArionNativeAvailable()) return;
+    try {
+      await ArionNative.recordAdClick({ campaignId, placement });
+    } catch {
+      // Best-effort only.
     }
   },
 

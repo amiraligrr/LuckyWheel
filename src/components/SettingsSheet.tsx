@@ -96,6 +96,9 @@ export function SettingsSheet({
           <div className="branding-block">
             <img src="/arion-logo.png" alt="ARION" />
             <p className="text-[12px] font-bold text-ink">{branding.poweredBy || "Powered by ARION"}</p>
+            <p className="mt-1 max-w-[260px] text-[9.5px] font-medium leading-4 text-muted">
+              {branding.expanded || "ARION (Amiraligrr Resource & Intelligence Operations Network)"}
+            </p>
           </div>
         </div>
       </section>

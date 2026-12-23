@@ -56,6 +56,7 @@ export function AppIntro({ loadingLabel, onDone }: AppIntroProps) {
           <img src="/arion-logo.png" alt="" className="app-intro-arion" draggable={false} />
           <span>Powered by ARION</span>
         </div>
+        <p className="app-intro-acronym">ARION (Amiraligrr Resource &amp; Intelligence Operations Network)</p>
       </div>
 
       <div className="app-intro-footer">

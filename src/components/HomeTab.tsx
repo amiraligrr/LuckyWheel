@@ -4,6 +4,7 @@ import type { Wheel as WheelModel } from "../types";
 import type { Translate } from "../lib/i18n";
 import { itemsCountLabel } from "../lib/i18n";
 import { Wheel, type WheelHandle } from "./Wheel";
+import { ArionAdCard } from "./ArionAdCard";
 import { IconButton } from "./ui/IconButton";
 import type { MainTab } from "./BottomNav";
 import type { ToolId } from "../types";
@@ -194,6 +195,8 @@ export function HomeTab({
               : t("home.spin")}
         </button>
       </section>
+
+      <ArionAdCard t={t} placement="home_native" />
 
       <section className="mt-6">
         <div className="flex items-center justify-between">
