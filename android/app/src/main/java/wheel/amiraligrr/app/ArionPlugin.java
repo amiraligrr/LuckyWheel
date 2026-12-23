@@ -2,6 +2,7 @@ package wheel.amiraligrr.app;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.net.Uri;
 
 import androidx.annotation.NonNull;
 
@@ -81,8 +82,6 @@ public class ArionPlugin extends Plugin {
         result.put("modules", modules);
         JSObject branding = new JSObject();
         branding.put("poweredBy", ArionBranding.POWERED_BY);
-        branding.put("networkName", ArionBranding.NETWORK_NAME);
-        branding.put("foundingLine", ArionBranding.FOUNDING_LINE);
         branding.put("fullAttribution", ArionBranding.FULL_ATTRIBUTION);
         result.put("branding", branding);
         call.resolve(result);
@@ -434,6 +433,37 @@ public class ArionPlugin extends Plugin {
         });
     }
 
+    /** Open an external http(s) URL in the system browser (used for ARION portal and owner console links). */
+    @PluginMethod
+    public void openUrl(PluginCall call) {
+        String raw = call.getString("url");
+        if (raw == null || raw.trim().isEmpty()) {
+            call.reject("url is required", "validation_error");
+            return;
+        }
+        String trimmed = raw.trim();
+        Uri uri = Uri.parse(trimmed);
+        String scheme = uri.getScheme();
+        if (scheme == null || !(scheme.equalsIgnoreCase("http") || scheme.equalsIgnoreCase("https"))) {
+            call.reject("Only http and https URLs are allowed", "invalid_url");
+            return;
+        }
+        Activity activity = getActivity();
+        if (activity == null) {
+            call.reject("Activity is not available", "activity_unavailable");
+            return;
+        }
+        activity.runOnUiThread(() -> {
+            try {
+                Intent intent = new Intent(Intent.ACTION_VIEW, uri);
+                activity.startActivity(intent);
+                call.resolve();
+            } catch (Throwable error) {
+                call.reject(error.getMessage(), "open_url_failed");
+            }
+        });
+    }
+
     // ───────────────────────────── Conversion helpers ─────────────────────────────
 
     private static List<ArionSupportAttachmentInput> parseAttachments(JSArray array) {
@@ -463,6 +493,8 @@ public class ArionPlugin extends Plugin {
         obj.put("city", user.getCity() == null ? JSONObject.NULL : user.getCity());
         obj.put("phoneNumber", user.getPhoneNumber() == null ? JSONObject.NULL : user.getPhoneNumber());
         obj.put("phoneVerified", user.getPhoneVerified());
+        obj.put("role", user.getRole());
+        obj.put("isAdmin", user.isAdmin());
         return obj;
     }
 

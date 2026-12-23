@@ -18,7 +18,7 @@ import {
 import type { ArionUser } from "../native/arion";
 import type { LocalProfile } from "../types";
 import type { Translate } from "../lib/i18n";
-import { resolveArionAssetUrl } from "../lib/arion";
+import { resolveArionAssetUrl, versionArionAssetUrl } from "../lib/arion";
 
 interface ProfileTabProps {
   language: "fa" | "en";
@@ -26,6 +26,8 @@ interface ProfileTabProps {
   profile: LocalProfile | null;
   signedIn: boolean;
   arionUser: ArionUser | null;
+  profileRevision: number;
+  refreshingProfile: boolean;
   loggingIn: boolean;
   arionAvailable: boolean;
   syncState: string;
@@ -35,6 +37,7 @@ interface ProfileTabProps {
   stats: { wheels: number; history: number; activeDays: number; spins: number };
   achievementsSummary: { unlocked: number; total: number } | null;
   pointsBalance: number | null;
+  onRefreshProfile: () => void;
   onEditProfile: () => void;
   onLogin: () => void;
   onLogout: () => void;
@@ -60,6 +63,8 @@ export function ProfileTab({
   profile,
   signedIn,
   arionUser,
+  profileRevision,
+  refreshingProfile,
   loggingIn,
   arionAvailable,
   syncState,
@@ -69,6 +74,7 @@ export function ProfileTab({
   stats,
   achievementsSummary,
   pointsBalance,
+  onRefreshProfile,
   onEditProfile,
   onLogin,
   onLogout,
@@ -93,7 +99,10 @@ export function ProfileTab({
       ? t("profile.localProfile")
       : t("profile.anonymous");
   const initial = (displayName || "L").trim().slice(0, 1).toUpperCase();
-  const pictureUrl = signedIn ? resolveArionAssetUrl(arionUser?.pictureUrl) : null;
+  const pictureUrl = signedIn
+    ? versionArionAssetUrl(resolveArionAssetUrl(arionUser?.pictureUrl), profileRevision)
+    : null;
+  const arionId = signedIn ? arionUser?.userId || arionUser?.subject || "" : "";
 
   return (
     <div className="fade-up flex flex-1 flex-col pb-28">
@@ -108,6 +117,7 @@ export function ProfileTab({
             {!signedIn && !profile ? <UserRound size={24} /> : initial}
             {pictureUrl ? (
               <img
+                key={pictureUrl}
                 src={pictureUrl}
                 alt=""
                 className="absolute inset-0 h-full w-full object-cover"
@@ -183,42 +193,71 @@ export function ProfileTab({
             ) : null}
           </div>
         ) : (
-          <div className="mt-4 rounded-[16px] bg-[var(--surface-2)] p-3">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex min-w-0 items-center gap-2">
-                <Cloud size={15} className="shrink-0 text-[var(--accent)]" />
+          <>
+            <div className="mt-4 rounded-[16px] bg-[var(--surface-2)] p-3">
+              <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="text-[11.5px] font-semibold text-ink">{t("profile.syncTitle")}</p>
-                  <p className="mt-0.5 truncate text-[9.5px] font-medium text-muted">
-                    {syncLabel}
-                    {pendingCount > 0 ? ` · ${t("sync.pending", { count: pendingCount })}` : ""}
+                  <p className="text-[11.5px] font-semibold text-ink">{t("profile.arionProfile")}</p>
+                  <p className="mt-0.5 text-[9.5px] font-medium text-muted">
+                    {t("profile.arionProfileHint")}
                   </p>
                 </div>
+                <button
+                  type="button"
+                  onClick={onRefreshProfile}
+                  disabled={refreshingProfile}
+                  className="chip chip-accent shrink-0 disabled:opacity-50"
+                >
+                  <RefreshCw size={12} className={refreshingProfile ? "animate-spin" : ""} />
+                  {refreshingProfile ? t("profile.refreshingProfile") : t("profile.refreshProfile")}
+                </button>
               </div>
+              {arionId ? (
+                <div className="mt-3 flex items-center justify-between gap-2 rounded-[12px] border border-[var(--hairline)] bg-[var(--surface-translucent)] px-2.5 py-2">
+                  <span className="shrink-0 text-[9.5px] font-medium text-muted">{t("profile.arionId")}</span>
+                  <span className="min-w-0 truncate font-mono text-[10.5px] font-semibold text-ink" dir="ltr">
+                    {arionId}
+                  </span>
+                </div>
+              ) : null}
+            </div>
+            <div className="mt-2 rounded-[16px] bg-[var(--surface-2)] p-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2">
+                  <Cloud size={15} className="shrink-0 text-[var(--accent)]" />
+                  <div className="min-w-0">
+                    <p className="text-[11.5px] font-semibold text-ink">{t("profile.syncTitle")}</p>
+                    <p className="mt-0.5 truncate text-[9.5px] font-medium text-muted">
+                      {syncLabel}
+                      {pendingCount > 0 ? ` · ${t("sync.pending", { count: pendingCount })}` : ""}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={onSyncNow}
+                  disabled={syncState === "syncing"}
+                  className="chip chip-accent shrink-0 disabled:opacity-50"
+                >
+                  <RefreshCw size={12} className={syncState === "syncing" ? "animate-spin" : ""} />
+                  {t("profile.syncNow")}
+                </button>
+              </div>
+              <p className="mt-2 text-[9.5px] font-medium text-muted">
+                {lastSyncedAt
+                  ? t("profile.lastSynced", { time: formatDateTime(lastSyncedAt, language) })
+                  : t("profile.neverSynced")}
+              </p>
               <button
                 type="button"
-                onClick={onSyncNow}
-                disabled={syncState === "syncing"}
-                className="chip chip-accent shrink-0 disabled:opacity-50"
+                onClick={onLogout}
+                className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-[13px] bg-[var(--danger-soft)] py-2.5 text-[11.5px] font-semibold text-[var(--danger)]"
               >
-                <RefreshCw size={12} className={syncState === "syncing" ? "animate-spin" : ""} />
-                {t("profile.syncNow")}
+                <LogOut size={14} />
+                {t("profile.logout")}
               </button>
             </div>
-            <p className="mt-2 text-[9.5px] font-medium text-muted">
-              {lastSyncedAt
-                ? t("profile.lastSynced", { time: formatDateTime(lastSyncedAt, language) })
-                : t("profile.neverSynced")}
-            </p>
-            <button
-              type="button"
-              onClick={onLogout}
-              className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-[13px] bg-[var(--danger-soft)] py-2.5 text-[11.5px] font-semibold text-[var(--danger)]"
-            >
-              <LogOut size={14} />
-              {t("profile.logout")}
-            </button>
-          </div>
+          </>
         )}
       </section>
 

@@ -26,7 +26,13 @@ import { createBlankWheel, createInitialData, wheelFromPreset, type PresetDefini
 import { createId } from "./lib/id";
 import { templateColors, type CoinSide, type PlayingCard } from "./lib/random";
 import { formatPercent } from "./lib/format";
-import { arion } from "./lib/arion";
+import {
+  arion,
+  clearCachedArionProfile,
+  loadCachedArionProfile,
+  mergeArionUser,
+  saveCachedArionProfile,
+} from "./lib/arion";
 import { trackEvent, type AnalyticsProperties } from "./lib/analytics";
 import {
   applySyncPatch,
@@ -44,6 +50,7 @@ import { ACHIEVEMENT_DEF_MAP, computeLocalAchievements, type LocalAchievement } 
 import { TOOL_META } from "./lib/toolMeta";
 import { FALLBACK_BRANDING, type ArionAchievement, type ArionPointsSummary, type ArionStatus, type ArionUser } from "./native/arion";
 import { Onboarding } from "./components/Onboarding";
+import { AppIntro } from "./components/AppIntro";
 import { BottomNav, type MainTab } from "./components/BottomNav";
 import { HomeTab } from "./components/HomeTab";
 import { ToolsTab } from "./components/ToolsTab";
@@ -239,8 +246,14 @@ export function App() {
   const [profileDialogOpen, setProfileDialogOpen] = useState(false);
   const [logoutDialogOpen, setLogoutDialogOpen] = useState(false);
   const [mergeDialog, setMergeDialog] = useState<MergeState | null>(null);
+  const [introVisible, setIntroVisible] = useState(true);
+  const dismissIntro = useCallback(() => setIntroVisible(false), []);
 
   const [arionStatus, setArionStatus] = useState<ArionStatus>(INITIAL_ARION_STATUS);
+  const [cachedArionProfile] = useState(() => loadCachedArionProfile());
+  const pictureRevisionRef = useRef(cachedArionProfile?.pictureRevision ?? 0);
+  const [arionProfileRevision, setArionProfileRevision] = useState(pictureRevisionRef.current);
+  const [refreshingProfile, setRefreshingProfile] = useState(false);
   const [arionAchievements, setArionAchievements] = useState<ArionAchievement[] | null>(null);
   const [arionPoints, setArionPoints] = useState<ArionPointsSummary | null>(null);
   const [arionLoading, setArionLoading] = useState(false);
@@ -276,6 +289,8 @@ export function App() {
   const accountLinkInFlightRef = useRef(false);
   const initialSyncDoneRef = useRef(false);
   const refreshTimerRef = useRef<number | null>(null);
+  const profileRefreshInFlightRef = useRef(false);
+  const lastProfileRefreshRef = useRef(0);
   const seenServerUnlockedRef = useRef<Set<string> | null>(null);
   const localAchRef = useRef<Map<string, LocalAchievement> | null>(null);
   const backStateRef = useRef({
@@ -411,6 +426,60 @@ export function App() {
       }
     },
     [showAchievementToast],
+  );
+
+  const commitArionStatus = useCallback((next: ArionStatus, freshUser?: ArionUser | null) => {
+    const candidate = freshUser !== undefined ? freshUser : next.user;
+    const cached = loadCachedArionProfile()?.user ?? null;
+    const previous = statusRef.current.signedIn ? statusRef.current.user : null;
+    const hydrated = mergeArionUser(mergeArionUser(cached, previous), candidate);
+    const finalStatus: ArionStatus = {
+      ...next,
+      signedIn: next.signedIn && hydrated !== null,
+      user: next.signedIn && hydrated ? hydrated : null,
+    };
+    if (finalStatus.signedIn && hydrated) {
+      saveCachedArionProfile(hydrated, pictureRevisionRef.current);
+    } else {
+      clearCachedArionProfile();
+    }
+    statusRef.current = finalStatus;
+    signedInRef.current = finalStatus.signedIn && finalStatus.user !== null;
+    setArionStatus(finalStatus);
+  }, []);
+
+  const bumpArionPictureRevision = useCallback(() => {
+    const revision = Date.now();
+    pictureRevisionRef.current = revision;
+    setArionProfileRevision(revision);
+  }, []);
+
+  const refreshArionProfile = useCallback(
+    async (mode: "auto" | "fresh" | "manual" = "auto") => {
+      if (!arion.available() || !signedInRef.current) return;
+      if (mode === "auto" && Date.now() - lastProfileRefreshRef.current < 30000) return;
+      if (profileRefreshInFlightRef.current) return;
+      profileRefreshInFlightRef.current = true;
+      setRefreshingProfile(true);
+      try {
+        const fresh = await arion.refreshUser();
+        if (!fresh || !fresh.subject || !signedInRef.current) return;
+        lastProfileRefreshRef.current = Date.now();
+        const currentUser = statusRef.current.user;
+        const pictureChanged = Boolean(fresh.pictureUrl) && fresh.pictureUrl !== currentUser?.pictureUrl;
+        if (mode === "manual" || mode === "fresh" || pictureChanged) {
+          bumpArionPictureRevision();
+        }
+        commitArionStatus({ ...statusRef.current, signedIn: true }, fresh);
+        if (mode === "manual") notify(tRef.current("profile.arionProfileRefreshed"));
+      } catch {
+        if (mode === "manual") notify(tRef.current("profile.arionProfileRefreshFailed"));
+      } finally {
+        profileRefreshInFlightRef.current = false;
+        setRefreshingProfile(false);
+      }
+    },
+    [bumpArionPictureRevision, commitArionStatus, notify],
   );
 
   const scheduleArionRefresh = useCallback(() => {
@@ -608,9 +677,9 @@ export function App() {
       const user = await arion.login();
       trackEvent("arion_login_completed");
       const status = await arion.getStatus();
-      const nextStatus: ArionStatus = { ...status, signedIn: true, user };
-      statusRef.current = nextStatus;
-      setArionStatus(nextStatus);
+      bumpArionPictureRevision();
+      commitArionStatus({ ...status, signedIn: true }, user);
+      lastProfileRefreshRef.current = Date.now();
       seenServerUnlockedRef.current = null;
       if (!dataRef.current.onboarding.completed) {
         setData((prev) => ({
@@ -642,8 +711,10 @@ export function App() {
       // Credentials are cleared locally by the SDK regardless.
     }
     const status = await arion.getStatus();
-    statusRef.current = status;
-    setArionStatus(status);
+    commitArionStatus(status);
+    pictureRevisionRef.current = 0;
+    setArionProfileRevision(0);
+    lastProfileRefreshRef.current = 0;
     setArionAchievements(null);
     setArionPoints(null);
     setMergeDialog(null);
@@ -679,9 +750,11 @@ export function App() {
     void (async () => {
       const status = await arion.getStatus();
       if (disposed) return;
-      statusRef.current = status;
-      setArionStatus(status);
-      if (status.signedIn) void refreshArionData(true);
+      commitArionStatus(status);
+      if (status.signedIn) {
+        void refreshArionData(true);
+        void refreshArionProfile("fresh");
+      }
     })();
     const refreshAdsFlag = async () => {
       await arion.refreshConfig();
@@ -691,7 +764,9 @@ export function App() {
     void refreshAdsFlag();
     if (Capacitor.isNativePlatform()) {
       CapacitorApp.addListener("appStateChange", ({ isActive }) => {
-        if (isActive) void refreshAdsFlag();
+        if (!isActive) return;
+        void refreshAdsFlag();
+        void refreshArionProfile("fresh");
       })
         .then((listener) => {
           if (disposed) void listener.remove();
@@ -703,8 +778,7 @@ export function App() {
       void (async () => {
         const status = await arion.getStatus();
         if (disposed) return;
-        statusRef.current = status;
-        setArionStatus(status);
+        commitArionStatus(status);
         if (status.signedIn) void refreshArionData(true);
       })();
     });
@@ -713,7 +787,7 @@ export function App() {
       off();
       if (appHandle) void appHandle.remove();
     };
-  }, [refreshArionData]);
+  }, [commitArionStatus, refreshArionData, refreshArionProfile]);
 
   useEffect(() => {
     if (bootRef.current) return;
@@ -784,6 +858,11 @@ export function App() {
       window.removeEventListener("offline", onOffline);
     };
   }, [prepareAccountLink, syncNow]);
+
+  useEffect(() => {
+    if (tab !== "profile" || !signedIn || !online) return;
+    void refreshArionProfile("auto");
+  }, [tab, signedIn, online, refreshArionProfile]);
 
   useEffect(() => {
     if (!signedIn || !arionStatus.user || !online) return;
@@ -1706,6 +1785,10 @@ export function App() {
       }
     : null;
 
+  const introOverlay = introVisible ? (
+    <AppIntro loadingLabel={t("intro.loading")} onDone={dismissIntro} />
+  ) : null;
+
   if (!data.onboarding.completed) {
     return (
       <>
@@ -1720,23 +1803,27 @@ export function App() {
         />
         <Toast toast={toast} />
         <AchievementToast notice={achievementToast} t={t} />
+        {introOverlay}
       </>
     );
   }
 
   if (!activeWheel) {
     return (
-      <div className="flex min-h-dvh flex-col items-center justify-center gap-4 px-6 text-center">
-        <img src="/logo.png" alt="" className="h-16 w-16 rounded-[20px] object-cover" />
-        <p className="text-[15px] font-semibold">{t("app.name")}</p>
-        <button
-          type="button"
-          className="primary-btn max-w-[240px]"
-          onClick={() => setData(createInitialData(language))}
-        >
-          {t("common.confirm")}
-        </button>
-      </div>
+      <>
+        <div className="flex min-h-dvh flex-col items-center justify-center gap-4 px-6 text-center">
+          <img src="/logo.png" alt="" className="h-16 w-16 rounded-[20px] object-cover" />
+          <p className="text-[15px] font-semibold">{t("app.name")}</p>
+          <button
+            type="button"
+            className="primary-btn max-w-[240px]"
+            onClick={() => setData(createInitialData(language))}
+          >
+            {t("common.confirm")}
+          </button>
+        </div>
+        {introOverlay}
+      </>
     );
   }
 
@@ -1942,6 +2029,9 @@ export function App() {
                   activeDays: data.stats.distinctDays.length,
                   spins: data.stats.wheelSpins,
                 }}
+                profileRevision={arionProfileRevision}
+                refreshingProfile={refreshingProfile}
+                onRefreshProfile={() => void refreshArionProfile("manual")}
                 achievementsSummary={achievementsSummary}
                 pointsBalance={signedIn && arionPoints ? arionPoints.balance : null}
                 onEditProfile={() => setProfileDialogOpen(true)}
@@ -2158,6 +2248,7 @@ export function App() {
 
       <Toast toast={toast} />
       <AchievementToast notice={achievementToast} t={t} />
+      {introOverlay}
     </>
   );
 }

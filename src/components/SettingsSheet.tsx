@@ -12,7 +12,6 @@ import {
   Sun,
   Trash2,
 } from "lucide-react";
-import { GithubMark } from "./ui/GithubMark";
 import type { Language, ThemeMode } from "../types";
 import type { Translate } from "../lib/i18n";
 import { settingsHistoryLabel } from "../lib/i18n";
@@ -96,9 +95,7 @@ export function SettingsSheet({
         <div className="branding-hero soft-card rounded-[22px] px-4 py-4">
           <div className="branding-block">
             <img src="/arion-logo.png" alt="ARION" />
-            <p className="text-[12px] font-bold text-ink">{branding.poweredBy}</p>
-            <p className="text-[10px] leading-5">{branding.networkName}</p>
-            <p className="text-[10px] leading-5">{branding.foundingLine}</p>
+            <p className="text-[12px] font-bold text-ink">{branding.poweredBy || "Powered by ARION"}</p>
           </div>
         </div>
       </section>
@@ -222,24 +219,6 @@ export function SettingsSheet({
               onClick={onOpenTerms}
               forward={<Forward size={15} />}
             />
-            <div className="mx-3.5 h-px bg-[var(--hairline)]" />
-            <a
-              href="https://github.com/amiraligrr"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex w-full items-center gap-3 px-3.5 py-3 text-start transition active:bg-[var(--surface-2)]"
-            >
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] bg-[var(--surface-2)] text-ink-soft">
-                <GithubMark size={16} />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-[13px] font-semibold leading-5 text-ink">{t("settings.developer")}</span>
-                <span className="mt-0.5 block text-[10.5px] font-medium text-muted">Amiraligrr</span>
-              </span>
-              <span className="text-faint">
-                <Forward size={15} />
-              </span>
-            </a>
           </div>
         </div>
       </section>

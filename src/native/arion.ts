@@ -12,6 +12,10 @@ export interface ArionUser {
   city?: string | null;
   phoneNumber?: string | null;
   phoneVerified?: boolean;
+  /** ARION account role: `user` or `admin`. */
+  role?: string | null;
+  /** True when this ARION account is an administrator. */
+  isAdmin?: boolean;
 }
 
 export interface ArionAchievement {
@@ -101,8 +105,6 @@ export interface ArionSupportTicketDetail {
 
 export interface ArionBranding {
   poweredBy: string;
-  networkName: string;
-  foundingLine: string;
   fullAttribution: string;
 }
 
@@ -156,6 +158,7 @@ interface ArionPlugin {
   }): Promise<ArionSupportTicketDetail>;
   syncCloud(options: { payload: string }): Promise<{ data: string }>;
   share(options: { text: string; title?: string }): Promise<void>;
+  openUrl(options: { url: string }): Promise<void>;
   addListener(
     eventName: "authChanged",
     listener: (data: ArionUser | null) => void,
@@ -170,8 +173,5 @@ export function isArionNativeAvailable(): boolean {
 
 export const FALLBACK_BRANDING: ArionBranding = {
   poweredBy: "Powered by ARION",
-  networkName: "(Amiraligrr Resource & Infrastructure Operations Network)",
-  foundingLine: "founded by Amiraligrr , for everyone , everywhere",
-  fullAttribution:
-    "Powered by ARION\n(Amiraligrr Resource & Infrastructure Operations Network)\n\nfounded by Amiraligrr , for everyone , everywhere",
+  fullAttribution: "Powered by ARION",
 };

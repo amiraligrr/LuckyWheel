@@ -16,13 +16,147 @@ const ARION_ORIGIN = "https://arion.amiraligrr.ir";
 
 /** ARION sometimes returns relative asset paths (e.g. /api/v1/users/.../avatar); resolve them against the ARION host. */
 export function resolveArionAssetUrl(path?: string | null): string | null {
-  if (!path) return null;
+  if (!path || /^(null|undefined)$/i.test(path.trim())) return null;
   if (/^(https?:|data:|blob:)/i.test(path)) return path;
   try {
     return new URL(path, ARION_ORIGIN).href;
   } catch {
     return null;
   }
+}
+
+/** Version an ARION asset URL so refreshed avatars are fetched from ARION instead of a stale WebView cache. */
+export function versionArionAssetUrl(url: string | null, revision: number | string | null): string | null {
+  if (!url) return null;
+  if (!revision || /^(data:|blob:)/i.test(url)) return url;
+  const separator = url.includes("?") ? "&" : "?";
+  return `${url}${separator}v=${encodeURIComponent(String(revision))}`;
+}
+
+const PROFILE_CACHE_KEY = "lucky-wheel.arion-profile.v1";
+
+export interface CachedArionProfile {
+  user: ArionUser;
+  pictureRevision: number;
+}
+
+/** Keep the last ARION profile locally so fields outside the granted OIDC scopes survive a profile refresh/restart. */
+export function loadCachedArionProfile(): CachedArionProfile | null {
+  try {
+    if (typeof localStorage === "undefined") return null;
+    const raw = localStorage.getItem(PROFILE_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<CachedArionProfile> | null;
+    if (!parsed || typeof parsed !== "object" || !parsed.user || typeof parsed.user !== "object") return null;
+    const user = sanitizeArionUser(parsed.user);
+    if (!user || !user.subject) return null;
+    return {
+      user,
+      pictureRevision:
+        typeof parsed.pictureRevision === "number" && Number.isFinite(parsed.pictureRevision)
+          ? parsed.pictureRevision
+          : 0,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function saveCachedArionProfile(user: ArionUser, pictureRevision: number): void {
+  try {
+    if (typeof localStorage === "undefined") return;
+    localStorage.setItem(
+      PROFILE_CACHE_KEY,
+      JSON.stringify({ user: sanitizeArionUser(user) ?? user, pictureRevision }),
+    );
+  } catch {
+    // Storage may be unavailable; the in-memory profile still works.
+  }
+}
+
+export function clearCachedArionProfile(): void {
+  try {
+    if (typeof localStorage === "undefined") return;
+    localStorage.removeItem(PROFILE_CACHE_KEY);
+  } catch {
+    // Ignore storage failures.
+  }
+}
+
+/** Native org.json turns JSON null into the literal string "null"; normalize those away. */
+function cleanArionText(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const text = value.trim();
+  if (!text) return null;
+  const lower = text.toLowerCase();
+  if (lower === "null" || lower === "undefined") return null;
+  return text;
+}
+
+export function sanitizeArionUser(user: ArionUser | null | undefined): ArionUser | null {
+  if (!user || typeof user !== "object") return null;
+  const subject = cleanArionText(user.subject);
+  if (!subject) return null;
+  return {
+    subject,
+    userId: cleanArionText(user.userId),
+    username: cleanArionText(user.username),
+    displayName: cleanArionText(user.displayName),
+    firstName: cleanArionText(user.firstName),
+    lastName: cleanArionText(user.lastName),
+    pictureUrl: cleanArionText(user.pictureUrl),
+    city: cleanArionText(user.city),
+    phoneNumber: cleanArionText(user.phoneNumber),
+    phoneVerified: Boolean(user.phoneVerified),
+    role: cleanArionText(user.role),
+    isAdmin: Boolean(user.isAdmin),
+  };
+}
+
+/** True when the signed-in ARION account carries the ARION admin role. */
+export function isArionAdmin(user: ArionUser | null | undefined): boolean {
+  return Boolean(user && (user.isAdmin === true || user.role === "admin"));
+}
+
+export function arionPanelUrl(panel: "portal" | "owner" = "portal"): string {
+  return `${ARION_ORIGIN}/${panel}/`;
+}
+
+/** Merge a freshly fetched ARION profile over previous/cached data, keeping fields the current claims omit. */
+export function mergeArionUser(
+  previous: ArionUser | null | undefined,
+  fresh: ArionUser | null | undefined,
+): ArionUser | null {
+  const prev = sanitizeArionUser(previous);
+  const next = sanitizeArionUser(fresh);
+  if (!next) return prev;
+  if (!prev) return next;
+  const pick = (fromFresh: string | null | undefined, fromPrev: string | null | undefined): string | null =>
+    fromFresh ?? fromPrev ?? null;
+  const freshRole = typeof fresh?.role === "string" ? cleanArionText(fresh.role) : null;
+  const freshHasRole = freshRole !== null || typeof fresh?.isAdmin === "boolean";
+  const resolvedRole = freshHasRole
+    ? freshRole ?? (fresh?.isAdmin ? "admin" : "user")
+    : prev.role ?? (prev.isAdmin ? "admin" : "user");
+  const resolvedAdmin = freshHasRole
+    ? typeof fresh?.isAdmin === "boolean"
+      ? fresh.isAdmin
+      : resolvedRole === "admin"
+    : Boolean(prev.isAdmin || prev.role === "admin");
+  return {
+    subject: pick(next.subject, prev.subject) ?? "",
+    userId: pick(next.userId, prev.userId),
+    username: pick(next.username, prev.username),
+    displayName: pick(next.displayName, prev.displayName),
+    firstName: pick(next.firstName, prev.firstName),
+    lastName: pick(next.lastName, prev.lastName),
+    pictureUrl: pick(next.pictureUrl, prev.pictureUrl),
+    city: pick(next.city, prev.city),
+    phoneNumber: pick(next.phoneNumber, prev.phoneNumber),
+    phoneVerified: Boolean(next.phoneVerified || prev.phoneVerified),
+    role: resolvedRole,
+    isAdmin: resolvedAdmin,
+  };
 }
 
 const OFF_STATE: ArionStatus = {
@@ -176,6 +310,28 @@ export const arion = {
       }
     } catch {
       // user cancelled or clipboard blocked
+    }
+    return false;
+  },
+
+  /** Open an external http(s) URL. Uses the native browser bridge when available. */
+  async openUrl(url: string): Promise<boolean> {
+    if (!/^https?:\/\//i.test(url)) return false;
+    if (isArionNativeAvailable()) {
+      try {
+        await ArionNative.openUrl({ url });
+        return true;
+      } catch {
+        // Fall through to the web behaviour below.
+      }
+    }
+    try {
+      if (typeof window !== "undefined") {
+        window.open(url, "_blank", "noopener,noreferrer");
+        return true;
+      }
+    } catch {
+      // Ignore popup blockers.
     }
     return false;
   },

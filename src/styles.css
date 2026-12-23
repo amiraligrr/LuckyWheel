@@ -928,6 +928,184 @@ textarea {
   background: var(--accent-soft);
 }
 
+.app-intro {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  isolation: isolate;
+  color: #f5f5fa;
+  background:
+    radial-gradient(95% 62% at 8% 0%, rgba(139, 92, 246, 0.36), transparent 62%),
+    radial-gradient(85% 58% at 100% 100%, rgba(0, 217, 255, 0.18), transparent 64%),
+    #090b14;
+  opacity: 1;
+  transition:
+    opacity 400ms cubic-bezier(0.4, 0, 0.2, 1),
+    transform 400ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.app-intro.is-leaving {
+  opacity: 0;
+  transform: scale(1.035);
+  pointer-events: none;
+}
+
+html[data-intro="loading"] #root > *:not(.app-intro) {
+  visibility: hidden;
+}
+
+.app-intro-content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 24px;
+  text-align: center;
+}
+
+.app-intro-logo-wrap {
+  position: relative;
+  animation: introLogoIn 720ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.app-intro-logo-glow {
+  position: absolute;
+  inset: -28px;
+  z-index: 0;
+  border-radius: 999px;
+  background: radial-gradient(
+    circle,
+    rgba(139, 92, 246, 0.5),
+    rgba(0, 217, 255, 0.12) 45%,
+    transparent 68%
+  );
+  animation: introGlow 2.4s ease-in-out infinite alternate;
+}
+
+.app-intro-logo-frame {
+  position: relative;
+  z-index: 1;
+  padding: 6px;
+  border-radius: 32px;
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.22), transparent 45%),
+    rgba(23, 26, 43, 0.66);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.2) inset,
+    0 26px 60px -24px rgba(109, 40, 217, 0.75);
+}
+
+.app-intro-logo {
+  display: block;
+  width: 96px;
+  height: 96px;
+  border-radius: 26px;
+  object-fit: cover;
+  box-shadow: 0 14px 28px -16px rgba(0, 0, 0, 0.55);
+}
+
+.app-intro-title {
+  margin: 22px 0 0;
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+  color: #f5f5fa;
+  text-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  animation: introTextIn 620ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
+}
+
+.app-intro-tagline {
+  margin: 7px 0 0;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: #9292ac;
+  animation: introTextIn 620ms cubic-bezier(0.22, 1, 0.36, 1) 200ms both;
+}
+
+.app-intro-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 26px;
+  padding: 7px 14px 7px 8px;
+  border-radius: 999px;
+  direction: ltr;
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.16), transparent 48%),
+    rgba(23, 26, 43, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.16) inset,
+    0 16px 34px -22px rgba(139, 92, 246, 0.65);
+  animation: introBrandIn 700ms cubic-bezier(0.22, 1, 0.36, 1) 280ms both;
+}
+
+.app-intro-arion {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+
+.app-intro-brand span {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.005em;
+  white-space: nowrap;
+  color: #f5f5fa;
+}
+
+.app-intro-footer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(env(safe-area-inset-bottom) + 42px);
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 11px;
+  padding: 0 24px;
+  animation: introTextIn 620ms cubic-bezier(0.22, 1, 0.36, 1) 360ms both;
+}
+
+.app-intro-progress {
+  width: min(210px, 58vw);
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  direction: ltr;
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.08) inset;
+}
+
+.app-intro-progress span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #8b5cf6 0%, #c084fc 52%, #00d9ff 100%);
+  box-shadow: 0 0 16px rgba(139, 92, 246, 0.7);
+  transform-origin: left center;
+  animation: introProgress 2000ms cubic-bezier(0.25, 0.8, 0.35, 1) both;
+}
+
+.app-intro-loading {
+  margin: 0;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: #9292ac;
+}
+
 .branding-block {
   display: flex;
   flex-direction: column;
@@ -1061,6 +1239,62 @@ textarea {
   font-size: 9.5px;
   line-height: 1.7;
   color: var(--faint);
+}
+
+@keyframes introLogoIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.84) translateY(14px) rotate(-4deg);
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0) rotate(0);
+  }
+}
+
+@keyframes introTextIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes introBrandIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes introGlow {
+  from {
+    opacity: 0.65;
+    transform: scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+}
+
+@keyframes introProgress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
 }
 
 @keyframes fadeUp {

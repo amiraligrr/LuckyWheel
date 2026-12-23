@@ -7,6 +7,19 @@
       content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"
     />
     <meta name="theme-color" content="#F7F8FC" />
+    <script>
+      try {
+        var saved = localStorage.getItem("lucky-wheel.data.v2");
+        var theme = saved ? JSON.parse(saved).settings.theme : "dark";
+        if (theme === "system") {
+          theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        }
+        document.documentElement.dataset.theme = theme === "light" ? "light" : "dark";
+        document.documentElement.style.colorScheme = theme === "light" ? "light" : "dark";
+      } catch (error) {
+        document.documentElement.dataset.theme = "dark";
+      }
+    </script>
     <meta
       name="description"
       content="Lucky Wheel — Random Decision & Fun Toolkit. Weighted wheel, dice, coin flip, random number, choice picker and team generator."

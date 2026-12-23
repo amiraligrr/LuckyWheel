@@ -5,13 +5,13 @@ const config: CapacitorConfig = {
   appName: "Lucky Wheel",
   webDir: "dist",
   android: {
-    backgroundColor: "#F7F8FC",
+    backgroundColor: "#090B14",
   },
   plugins: {
     SplashScreen: {
-      launchShowDuration: 700,
+      launchShowDuration: 0,
       launchAutoHide: true,
-      backgroundColor: "#F7F8FC",
+      backgroundColor: "#090B14",
       androidSplashResourceName: "splash",
       androidScaleType: "CENTER_CROP",
       showSpinner: false,
