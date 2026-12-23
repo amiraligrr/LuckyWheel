@@ -102,7 +102,6 @@ export function ProfileTab({
   const pictureUrl = signedIn
     ? versionArionAssetUrl(resolveArionAssetUrl(arionUser?.pictureUrl), profileRevision)
     : null;
-  const arionId = signedIn ? arionUser?.userId || arionUser?.subject || "" : "";
 
   return (
     <div className="fade-up flex flex-1 flex-col pb-28">
@@ -212,14 +211,6 @@ export function ProfileTab({
                   {refreshingProfile ? t("profile.refreshingProfile") : t("profile.refreshProfile")}
                 </button>
               </div>
-              {arionId ? (
-                <div className="mt-3 flex items-center justify-between gap-2 rounded-[12px] border border-[var(--hairline)] bg-[var(--surface-translucent)] px-2.5 py-2">
-                  <span className="shrink-0 text-[9.5px] font-medium text-muted">{t("profile.arionId")}</span>
-                  <span className="min-w-0 truncate font-mono text-[10.5px] font-semibold text-ink" dir="ltr">
-                    {arionId}
-                  </span>
-                </div>
-              ) : null}
             </div>
             <div className="mt-2 rounded-[16px] bg-[var(--surface-2)] p-3">
               <div className="flex items-center justify-between gap-2">

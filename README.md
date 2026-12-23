@@ -59,7 +59,7 @@
 - Leaderboards: Global / Lucky Wheel scope with All-time / Weekly / Monthly periods
 - Achievement showcase selection (max 5 unlocked achievements) on the ARION profile
 - Central support tickets with threaded messages, status, priorities and validated attachments
-- ARION account avatar and profile ID shown on Profile, refreshed directly from ARION (`/oauth/userinfo`) at launch, on resume, when opening Profile and via manual Refresh, with cache-busted avatar URLs and a local fallback when offline
+- ARION account avatar shown on Profile, refreshed directly from ARION (`/oauth/userinfo`) at launch, on resume, when opening Profile and via manual Refresh, with cache-busted avatar URLs and a local fallback when offline
 
 ### Experience
 - Four-tab bottom navigation: Home, Tools, History, Profile
@@ -354,7 +354,7 @@ Verified during the v2 upgrade:
 - Android 15 system bars were verified in both themes: the status/navigation bar background and icon appearance follow the selected dark or light app theme.
 - ARION SDK connects to production (`connected`, SDK 1.0.0) with all 8 modules reported including `cloud_sync`; events (`app_open`, `session_start`, `onboarding_*`, `wheel_spin_started/completed`, `dice_rolled`, `tool_used`, etc.) are delivered to the ARION dashboard.
 - In-app WebView ARION login was verified end-to-end on production with a test user (login page renders, credentials accepted, OAuth consent created, `last_login_at` set, app returns to `MainActivity`, Profile shows signed-in state). Cancelling the login (system back / close) returns to Profile with a cancelled toast, resets the loading state and leaves the user signed out.
-- ARION profile refresh was verified on the Android 15 device: `refreshUser` hits production `/oauth/userinfo`, the header avatar loads from the ARION-hosted URL with a cache-busting revision, Profile shows only the ARION account ID and avatar, and the manual Refresh button shows its loading state and success toast; missing link-only fields fall back to the cached profile without rendering `null`.
+- ARION profile refresh was verified on the Android 15 device: `refreshUser` hits production `/oauth/userinfo`, the header avatar loads from the ARION-hosted URL with a cache-busting revision, Profile shows the ARION account avatar without extra personal details, and the manual Refresh button shows its loading state and success toast; missing link-only fields fall back to the cached profile without rendering `null`.
 - Cloud sync push/pull was verified against the production ARION backend with snake_case wire payloads (`item_id`, `updated_at`), applying pending settings/wheels/history changes and showing synced state in Profile.
 - Every completed spin writes a production `wheel_spin` record with full option details (verified records in the ARION Owner Dashboard / records API).
 - Tapsell is confirmed dormant on launch: no Tapsell init/request logs, remote config `tapsell_ads_enabled` resolves to `false`, and the merged debug manifest contains no Tapsell `InitProvider` or `AD_ID`.
